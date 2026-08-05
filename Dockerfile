@@ -1,8 +1,10 @@
-# Use a lightweight Alpine Linux base image
-FROM alpine:latest
+# Bookworm, not Alpine: the scored binary is also rebuilt with ASan and UBSan,
+# which need glibc. python3 runs the oracle and the multi-case harness.
+FROM gcc:13-bookworm
 
-# Install the g++ compiler
-RUN apk add --no-cache g++
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 \
+    && rm -rf /var/lib/apt/lists/*
 
-# Set the working directory inside the container
-WORKDIR /app
+WORKDIR /work
+ENV PYTHONDONTWRITEBYTECODE=1

@@ -1,0 +1,7 @@
+venv
+.git
+**/__pycache__
+runs
+.env
+graph.ipynb
+tests
