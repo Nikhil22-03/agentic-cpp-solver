@@ -1,0 +1,15 @@
+Read integers from stdin and print the maximum.
+
+Input:
+The first line contains an integer n (1 <= n <= 1000).
+The second line contains n integers. Each integer is between -1000000000 and 1000000000.
+
+Output:
+One integer, the maximum of the n integers.
+
+Example:
+Input:
+3
+1 -4 2
+Output:
+2

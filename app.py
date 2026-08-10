@@ -1,57 +1,183 @@
+import os
+from pathlib import Path
+
 import streamlit as st
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent / ".env")
+
+from grading import headline
 from graph import app
+from report import save_trace
+from state import initial_state
 
-st.set_page_config(page_title="Agentic Code Sandbox", page_icon="🚀", layout="wide")
+ROOT = Path(__file__).resolve().parent
+SAMPLE = (ROOT / "examples" / "max_integer.txt").read_text(encoding="utf-8")
 
-st.title("🚀 Multi-Agent C++ Code Sandbox")
-st.markdown("Write, containerize, and self-correct C++ algorithms dynamically.")
+st.set_page_config(page_title="C++ sandbox", page_icon="▶", layout="wide")
 
-problem = st.text_area("Enter a LeetCode Problem:", height=150)
+with st.sidebar:
+    st.header("How a run is scored")
+    st.markdown(
+        """
+1. Two oracles solve each drafted input inside Docker. A case is kept only when they agree.
+2. The coder is repaired from the **public** failures only, for at most three attempts.
+3. After those pass, the same binary is scored on **held-out** cases. That score is not sent back for repair.
+4. A sanitizer build runs when the public tests pass. A sanitizer crash comes back to the critic. A missing sanitizer toolchain does not.
+        """
+    )
+    st.caption("A green run means the public suite and the held-out suite both passed. It does not mean the program is proven correct.")
 
-if st.button("Generate & Test Pipeline"):
-    if not problem.strip():
-        st.warning("Please enter a problem description.")
+st.title("C++ sandbox")
+st.write(
+    "Drafts a C++ solution, checks it in Docker, and separates the tests used for repair from the tests used for the final score."
+)
+
+
+def _load_sample():
+    st.session_state.problem_text = SAMPLE
+
+
+def _clear_problem():
+    st.session_state.problem_text = ""
+
+
+if "problem_text" not in st.session_state:
+    st.session_state.problem_text = ""
+
+button_row = st.columns(2)
+button_row[0].button("Load sample problem", on_click=_load_sample)
+button_row[1].button("Clear", on_click=_clear_problem)
+problem = st.text_area(
+    "Problem",
+    height=240,
+    key="problem_text",
+    placeholder="Paste a problem that states the input layout, the output, and the constraints.",
+)
+
+
+def _banner(state: dict):
+    status = state.get("execution_status")
+    text = headline(state)
+    if status == "success":
+        st.success(text)
+    elif status == "hidden_mismatch":
+        st.warning(text)
+    elif status:
+        st.error(text)
     else:
-        initial_state = {
-            "problem_description": problem,
-            "test_cases": [],
-            "current_code": "",
-            "execution_status": None,
-            "execution_logs": None,
-            "critic_feedback": None,
-            "iteration_count": 0,
-            "oracle_code": None
-        }
+        st.info(text)
 
-        with st.status("Initializing Autonomous Agents...", expanded=True) as status:
-            with st.status("Initializing Autonomous Agents...", expanded=True) as status:
-                for event in app.stream(initial_state):
-                    for node_name, state_update in event.items():
-                        st.write(f"**🟢 Active Node:** {node_name.upper()}")
-                        
-                        # Show the generated tests in the UI
-                        if node_name == "test_generator" and "test_cases" in state_update:
-                            if len(state_update["test_cases"]) > 0:
-                                st.success(f"Generated {len(state_update['test_cases'])} mathematically verified test cases!")
-                                with st.expander("View Test Suite"):
-                                    st.json(state_update["test_cases"])
-                            else:
-                                st.error("🚨 CRASH: Test Generator or Oracle failed to produce valid tests.")
 
-                        elif node_name == "coder" and "current_code" in state_update:
-                            with st.expander("View Generated C++ Code"):
-                                st.code(state_update["current_code"], language="cpp")
-                            
-                        elif node_name == "critic" and "critic_feedback" in state_update:
-                            st.markdown(f"**Critic Feedback:**\n{state_update['critic_feedback']}")
-                            
-                        elif node_name == "executor":
-                            if state_update.get("execution_status") == "success":
-                                st.success("All test cases passed inside Docker! 🎉")
-                            else:
-                                st.error(f"Sandbox Error: {state_update.get('execution_status')}")
-                                st.code(state_update.get('execution_logs', ''))
-                            
-            status.update(label="Pipeline Execution Complete", state="complete", expanded=False)
-                            
-            status.update(label="Pipeline Execution Complete", state="complete", expanded=False)
+def _metrics(state: dict):
+    if state.get("hidden_scored") and state.get("hidden_total"):
+        held = f"{state.get('hidden_passed', 0)}/{state.get('hidden_total', 0)}"
+    elif state.get("hidden_scored"):
+        held = "n/a"
+    else:
+        held = "not scored"
+    columns = st.columns(4)
+    columns[0].metric("Public", f"{state.get('public_passed', 0)}/{state.get('public_total', 0)}")
+    columns[1].metric("Held-out", held)
+    columns[2].metric("Sanitizer", state.get("sanitizer") or "n/a")
+    columns[3].metric("Attempts", state.get("iteration_count") or 0)
+
+
+def _show_tests(title: str, tests: list, note: str):
+    with st.expander(title):
+        st.caption(note)
+        if not tests:
+            st.write("None.")
+            return
+        for index, test in enumerate(tests, start=1):
+            st.markdown(f"**Case {index}**")
+            st.code(str(test.get("input", "")), language="text")
+            st.code(str(test.get("expected", "")), language="text")
+
+
+def _render(node_name: str, update: dict):
+    if node_name == "spec":
+        contract = update.get("io_contract") or {}
+        st.write(f"I/O contract: `{contract.get('output_mode', 'tokens')}`")
+        if contract.get("input_notes"):
+            st.caption(contract["input_notes"])
+    elif node_name == "test_generator":
+        st.write(
+            f"Drafted {update.get('draft_public_count', 0)} public inputs and "
+            f"{update.get('draft_hidden_count', 0)} held-out inputs."
+        )
+    elif node_name == "oracles":
+        st.write(update.get("execution_logs") or "Oracles finished.")
+        _show_tests(
+            f"Public tests ({len(update.get('public_tests') or [])})",
+            update.get("public_tests") or [],
+            "These cases are used for repair. Expected output is kept only where both oracles agreed.",
+        )
+        _show_tests(
+            f"Held-out tests ({len(update.get('hidden_tests') or [])})",
+            update.get("hidden_tests") or [],
+            "Scored after the public suite passes. Not sent to the critic or the coder.",
+        )
+        dropped = update.get("unverifiable") or []
+        if dropped:
+            with st.expander(f"Dropped cases ({len(dropped)})"):
+                for item in dropped:
+                    st.markdown(f"**{item.get('split')} · {item.get('reason')}**")
+                    st.code(str(item.get("input", "")), language="text")
+                    if item.get("detail"):
+                        st.caption(item["detail"])
+                    if item.get("oracle_a") or item.get("oracle_b"):
+                        st.caption("Oracle A")
+                        st.code(str(item.get("oracle_a", "")), language="text")
+                        st.caption("Oracle B")
+                        st.code(str(item.get("oracle_b", "")), language="text")
+    elif node_name == "coder" and update.get("current_code"):
+        with st.expander(f"Attempt {update.get('iteration_count', '')} code", expanded=True):
+            st.code(update["current_code"], language="cpp")
+    elif node_name == "critic":
+        st.markdown(update.get("critic_feedback") or "")
+    elif node_name == "executor":
+        st.write(f"Sandbox status: `{update.get('execution_status')}`")
+        if update.get("execution_logs"):
+            st.code(update["execution_logs"])
+        if update.get("hidden_scored") and update.get("hidden_logs"):
+            with st.expander("Held-out score"):
+                st.code(update["hidden_logs"])
+
+
+def run_pipeline(problem_text: str):
+    final = dict(initial_state(problem_text))
+    with st.status("Running pipeline", expanded=True) as box:
+        try:
+            for event in app.stream(final):
+                if not isinstance(event, dict):
+                    continue
+                for node_name, update in event.items():
+                    if not isinstance(update, dict):
+                        continue
+                    final.update(update)
+                    st.markdown(f"**{node_name}**")
+                    _render(node_name, update)
+        except Exception as exc:
+            final["execution_status"] = final.get("execution_status") or "api_error"
+            final["execution_logs"] = str(exc)
+            st.exception(exc)
+        path = save_trace(final)
+        label = "Finished" if final.get("execution_status") == "success" else "Finished with failures"
+        state = "complete" if final.get("execution_status") in {"success", "hidden_mismatch"} else "error"
+        box.update(label=label, state=state, expanded=True)
+    _banner(final)
+    _metrics(final)
+    st.caption(f"Trace saved to `{path}`.")
+    if final.get("current_code"):
+        with st.expander("Latest C++", expanded=True):
+            st.code(final["current_code"], language="cpp")
+
+
+if st.button("Run pipeline", type="primary"):
+    if not problem.strip():
+        st.warning("Enter a problem first. The sample states the input, the output, and the constraints.")
+    elif not os.getenv("GROQ_API_KEY"):
+        st.error("Add GROQ_API_KEY to .env, then restart Streamlit.")
+    else:
+        run_pipeline(problem)
