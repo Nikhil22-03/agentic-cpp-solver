@@ -1,94 +1,97 @@
-# 🚀 Agentic C++ Code Sandbox
+# C++ sandbox
 
-![UI Demo][demo-img]
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![LangGraph](https://img.shields.io/badge/LangGraph-Agents-orange)](https://python.langchain.com/docs/langgraph)
-[![Streamlit](https://img.shields.io/badge/Streamlit-UI-FF4B4B)](https://streamlit.io/)
-[![Docker](https://img.shields.io/badge/Docker-Sandbox-2496ED)](https://www.docker.com/)
+## What it does
 
-An autonomous, multi-agent LLM pipeline that writes, containerizes, and tests C++ algorithmic solutions in a secure, ephemeral Docker environment.
+A local pipeline that writes a C++ program, compiles it in Docker, and scores it with two different test sets.
 
-Unlike standard LLM code generators (like ChatGPT or Copilot) that suffer from "blind" coding, this system utilizes a **Ground Truth Oracle** to prevent test hallucinations and a **Critic Reflection Loop** to automatically catch compilation errors, memory bounds faults (segfaults), and logical failures by reading raw `stderr`/`stdout` logs.
+Public tests are what the coder is repaired against. Held-out tests are scored once, after those public tests pass, and are not given to the critic. A drafted input is kept only when two oracles agree on the output. Agreement is a filter for a conflicting answer key. It is not a proof that the output is right.
 
-## 🧠 System Architecture
+## What a result means
 
-The pipeline is orchestrated using a `LangGraph` finite state machine, routing state across 5 specialized LLM agents.
+| Status | Meaning |
+| --- | --- |
+| `success` | The public tests passed, and every agreed held-out test passed. |
+| `hidden_mismatch` | The public tests passed. At least one held-out test failed. The repair loop never saw those cases. |
+| `no_tests` | The oracles did not agree on any public input, so nothing was graded. |
+| `test_failed`, `compilation_error`, `runtime_error`, `timeout`, `sanitizer_error` | The public suite still failed. The coder gets at most three attempts. |
+| `sandbox_error` | Docker or the local image could not run the program. |
+| `api_error` | A model call failed, or the model did not return a program. |
+
+`runs/<timestamp>.json` stores the contract, both suites, the dropped cases, the code, and the logs. The Streamlit page shows the same split.
+
+Output is compared with the contract the spec step extracts:
+
+- `tokens` — whitespace-separated values, spacing ignored
+- `exact` — line by line, trailing whitespace on a line ignored
+- `numeric` — token-wise floats within the stated tolerance
+- `unordered_lines` — the same lines in any order
+
+A one-line input that contains the two characters `\` and `n` is treated as escaped newlines. A real multiline input is left unchanged.
+
+## Pipeline
 
 ```mermaid
-graph TD
-    A[Oracle: 8B] -->|Brute-forces expected output| B(Test Gen: 20B)
-    B -->|Generates rigorous edge cases| C{Coder: 20B/70B}
-    C -->|Writes highly optimized C++| D[Executor: Docker]
-    
-    D -->|Catches Segfault / Logic Error| E[Critic: 20B/70B]
-    E -->|Analyzes Stderr & Writes Fix| C
-    
-    D -->|All Tests Pass Successfully| F((Pipeline Complete))
+flowchart TD
+  spec[Spec: I/O contract] --> gen[Draft public and held-out inputs]
+  gen --> oracles[Two oracles, Docker only]
+  oracles -->|no agreed public case| stop[Stop]
+  oracles -->|agreed public cases| coder[Coder]
+  coder --> exec[Compile once, run every public case]
+  exec -->|public failure, under 3 attempts| critic[Critic sees the public log only]
+  critic --> coder
+  exec -->|public pass| san[Rebuild with ASan and UBSan]
+  san -->|sanitizer crash| critic
+  san -->|clean or toolchain missing| hidden[Score held-out cases]
+  hidden --> stop
 ```
 
-### ✨ Core Features
+Every model call uses `GROQ_MODEL` (default `openai/gpt-oss-20b`). The two oracles differ by prompt, not by a second provider.
 
-* **Multi-Model Load Balancing:** Intelligently routes lightweight tasks (Test Generation) to 8B/20B parameter models and heavy reasoning tasks to flagship models to bypass API rate limits and optimize Tokens.
-* **Ground Truth Oracle:** Prevents "Gaslighting." AI models frequently miscalculate mathematical expected outputs. The Oracle strictly writes O(N^2) brute-force Python to mathematically guarantee the grading key is 100% accurate.
-* **Docker Isolation:** C++ code is mounted into an ephemeral `gcc:latest` Docker volume. This safely traps infinite loops and `Segmentation fault (core dumped)` errors without crashing the host machine.
-* **Autonomous Self-Correction:** If code fails, the Critic node reads the raw C++ compiler logs and test diffs, diagnoses the flaw (e.g., memoryless sliding windows, EOF stream failures), and forces the Coder to rewrite it.
+## Setup
 
----
+Docker Desktop needs to be running. Python 3.10 or newer.
 
-## 📊 Benchmark Results: The 5-Problem Gauntlet
-
-The pipeline was rigorously tested against a custom benchmark designed to stress different C++ vulnerabilities.
-
-| Challenge Type | Problem | Result | Critic Intervention |
-| :--- | :--- | :--- | :--- |
-| **Pointers** | Sliding Window | ✅ Pass | Caught memoryless window bug;<br>forced `std::vector` history. |
-| **2D Matrix** | 3x3 Max-Pooling | ✅ Pass | None required (Zero-padding<br>safely dominated boundaries). |
-| **Strings** | Valid Parentheses | ✅ Pass | Intercepted an EOF stream<br>crash on empty string `""`. |
-| **Recursion** | Number of Islands | ✅ Pass | Avoided Stack Overflow by<br>choosing heap-allocated BFS. |
-| **O(1) Data** | LRU Cache | ⚠️ Partial | Coder wrote perfect O(1) logic,<br>but I/O parsing crashed QA. |
-
----
-
-## ⚙️ Local Installation & Setup
-
-### Prerequisites
-1. **Docker Desktop** (Must be running in the background)
-2. **Python 3.10+**
-3. **Groq API Key**
-
-### Quick Start
-
-**1. Clone the repository**
-```bash
-git clone https://github.com/yourusername/agentic-code-sandbox.git
-cd agentic-code-sandbox
-```
-
-**2. Install dependencies**
-```bash
+```powershell
 python -m venv venv
-source venv/bin/activate  # On Windows use `venv\Scripts\activate`
+.\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
 
-**3. Configure Environment Variables**
-Create a `.env` file in the root directory:
-```env
-GROQ_API_KEY=gsk_your_api_key_here
-```
+Put a Groq key in `.env`. Then build the sandbox image. The pipeline does not pull `gcc:latest` at run time.
 
-**4. Launch the Streamlit UI**
-```bash
+```powershell
+docker build -t agentic-cpp-sandbox .
+python -m unittest discover -s tests -v
 streamlit run app.py
+python cli.py --file examples/max_integer.txt
 ```
-*Navigate to `http://localhost:8501` to use the interactive Sandbox.*
 
-[demo-img]: demo.gif
-[python-shield]: [https://img.shields.io/badge/python-3.10+-blue.svg](https://img.shields.io/badge/python-3.10+-blue.svg)
-[python-url]: [https://www.python.org/downloads/](https://www.python.org/downloads/)
-[langgraph-shield]: [https://img.shields.io/badge/LangGraph-Agents-orange](https://img.shields.io/badge/LangGraph-Agents-orange)
-[langgraph-url]: [https://python.langchain.com/docs/langgraph](https://python.langchain.com/docs/langgraph)
-[streamlit-shield]: [https://img.shields.io/badge/Streamlit-UI-FF4B4B](https://img.shields.io/badge/Streamlit-UI-FF4B4B)
-[streamlit-url]: [https://streamlit.io/](https://streamlit.io/)
-[docker-shield]: [https://img.shields.io/badge/Docker-Sandbox-2496ED](https://img.shields.io/badge/Docker-Sandbox-2496ED)
-[docker-url]: [https://www.docker.com/](https://www.docker.com/)
+On macOS or Linux, activate the venv with `source venv/bin/activate` and copy the env file with `cp .env.example .env`.
+
+The sample problem states the input layout, the output, and the constraints. Vague statements mostly die at the oracle step, which is the point of refusing to grade a case the two oracles do not agree on.
+
+## Layout
+
+| File | Role |
+| --- | --- |
+| `app.py` | Streamlit UI |
+| `cli.py` | One problem, one trace, exit 0 only on `success` |
+| `graph.py` | LangGraph wiring |
+| `agent_nodes.py` | Spec, inputs, oracles, coder, sandbox, critic |
+| `grading.py` | Comparison, agreement, and the repair decision |
+| `docker_sandbox.py` | Compile once, run every case, kill a container on timeout |
+| `Dockerfile` | `gcc:13-bookworm` plus Python 3, tagged `agentic-cpp-sandbox` |
+| `examples/max_integer.txt` | A problem with an explicit I/O contract |
+| `PROJECT.md` | Walkthrough of every file and of one run |
+| `graph.ipynb` | Original draft. Not the pipeline the app runs |
+
+`executor.py` is a one-case wrapper so that old notebook import still reaches this sandbox.
+
+## Limits
+
+- Both oracles, the input draft, and the coder are the same model. A mistake they share can still agree, and that case will be graded.
+- Each side is capped at four cases. This is not a contest benchmark, and the repo does not ship a hidden external suite.
+- If the sanitizer rebuild cannot be linked, the run continues and records `sanitizer: unavailable`. A crash in a sanitizer binary that did compile is sent back to the critic.
+- The container has no network, a memory cap, a process cap, and dropped Linux capabilities. It runs as root and can write its temp mount.
+- Three coder attempts. After that the public failure stands, and held-out tests are scored only when the public suite has already passed.
