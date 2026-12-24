@@ -3,3 +3,5 @@ __pycache__/
 venv/
 runs/*.json
 .pytest_cache/
+bench/data/
+bench/raw/

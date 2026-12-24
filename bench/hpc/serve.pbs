@@ -1,0 +1,36 @@
+#!/bin/bash
+#PBS -N cppbench_llm
+#PBS -q gpu
+#PBS -l select=1:ncpus=4:ngpus=1:mem=48gb
+#PBS -l place=scatter:shared
+#PBS -l walltime=01:00:00
+#PBS -j oe
+#PBS -o logs/serve_job.log
+# Serve gpt-oss-20b with vLLM on a shared GPU node that has no internet.
+# The API key comes from the environment, so it does not show up in `ps`.
+cd "${PBS_O_WORKDIR:-$HOME/cpp-bench}" || exit 1
+export PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+export VLLM_NO_USAGE_STATS=1 DO_NOT_TRACK=1 TIKTOKEN_ENCODINGS_BASE="$PWD/tiktoken"
+export VLLM_API_KEY="$(cat api_key)"
+WANT_MB=${WANT_MB:-19000}   # weights ~14 GB, the rest is KV cache; leave room for other users
+PORT=${PORT:-18765}
+nvidia-smi --query-gpu=index,name,memory.free,memory.total,utilization.gpu,driver_version --format=csv
+IFS=', ' read -r GPU FREE TOTAL < <(nvidia-smi --query-gpu=index,memory.free,memory.total --format=csv,noheader,nounits | sort -t, -k2 -nr | head -1)
+if [ "$FREE" -lt $((WANT_MB + 1000)) ]; then echo "NOT_ENOUGH_GPU_MEMORY free=${FREE}MB want=${WANT_MB}MB"; exit 3; fi
+export CUDA_VISIBLE_DEVICES=$GPU
+UTIL=$(awk "BEGIN{printf \"%.3f\", $WANT_MB/$TOTAL}")
+echo "gpu=$GPU free=${FREE}MB util=$UTIL host=$(hostname) port=$PORT"
+hostname > server_host; echo "$PORT" > server_port
+venv/bin/vllm serve ./model --served-model-name openai/gpt-oss-20b \
+  --host 0.0.0.0 --port "$PORT" --max-model-len 32768 --max-num-seqs 8 \
+  --gpu-memory-utilization "$UTIL" --seed 0 > logs/vllm.log 2>&1 &
+SERVER=$!
+trap 'kill $SERVER 2>/dev/null; rm -f server_host server_port' EXIT
+for i in $(seq 1 180); do
+  curl -sf -m 3 "http://127.0.0.1:$PORT/health" >/dev/null && { echo "READY after $((i*5))s"; break; }
+  kill -0 $SERVER 2>/dev/null || { echo SERVER_DIED; tail -40 logs/vllm.log; exit 4; }
+  sleep 5
+done
+[ -n "$SMOKE" ] && venv/bin/python smoke.py "$PORT"
+nvidia-smi --query-gpu=index,memory.used,memory.free,utilization.gpu --format=csv
+wait $SERVER
