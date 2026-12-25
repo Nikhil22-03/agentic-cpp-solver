@@ -28,6 +28,44 @@ Output is compared with the contract the spec step extracts:
 
 A one-line input that contains the two characters `\` and `n` is treated as escaped newlines. A real multiline input is left unchanged.
 
+## Benchmark: does the pipeline beat one model call?
+
+**No.** On 150 AtCoder problems with hidden tests, the full pipeline solved 104 and a single call to the same model solved 108. The difference is not statistically significant, and the pipeline used about 3.4 times as many tokens.
+
+| Problems solved | A: one call | B: repair loop on the sample tests | C: full pipeline |
+| --- | --- | --- | --- |
+| Easy (50) | 50 | 50 | 49 |
+| Medium (50) | 41 | 43 | 41 |
+| Hard (50) | 17 | 18 | 14 |
+| **All (150)** | **108 (72.0%)** | **111 (74.0%)** | **104 (69.3%)** |
+| 95% interval (Wilson) | 64.3 to 78.6% | 66.4 to 80.4% | 61.5 to 76.2% |
+| Mean tokens per problem | 4,873 | 6,248 | 16,351 |
+| Mean time per problem | 197 s | 249 s | 572 s |
+
+| Comparison | Difference | 95% interval | Exact McNemar p |
+| --- | --- | --- | --- |
+| C - A (primary) | -2.7 points | -8.0 to +2.7 | 0.48 |
+| B - A | +2.0 points | 0.0 to +4.7 | 0.25 |
+| C - B | -4.7 points | -10.7 to +0.7 | 0.17 |
+
+- C stopped before writing any program on 32 problems, counted as unsolved. In 31 an oracle reply was empty or unusable. In 1 the oracles disagreed, because the generated inputs were malformed.
+- When both oracles agreed, they were wrong on 11 of 631 generated inputs (1.7%, interval 0.3 to 3.8%) and on 24 of 937 small benchmark inputs (2.6%, interval 0.5 to 5.2%).
+- When C reported `success`, the program was right 101 times out of 111 (91.0%, interval 84.2 to 95.0%).
+- No API errors in the 450 final runs.
+
+The problems, seed, arms and tests were fixed before the run in [bench/DESIGN.md](bench/DESIGN.md). The pipeline was not changed or tuned on these problems. The 11 problems that A solved and C lost are explained in [bench/FAILURES.md](bench/FAILURES.md).
+
+### Benchmark limitations
+
+- One model (`openai/gpt-oss-20b`), served with vLLM on one GPU rather than through Groq, and one run per problem per arm.
+- A 16,384-token cap per reply for every arm. The pipeline ships with 4,096, so these numbers do not describe it at its default setting.
+- Only AtCoder problems from LiveCodeBench, dated August 2024 to April 2025, after the model's stated June 2024 cutoff. The easy group is at the ceiling and cannot separate the arms.
+- 150 problems cannot rule out a small real difference in either direction.
+- The dataset has no time limits. The 5-second CPU limit per test is our choice.
+- The first oracle check covers only problems that at least one arm solved, and some generated inputs may break the problem's rules.
+- Arm B starts from A's program, so B and A are not independent samples. C is.
+- vLLM needed a one-symbol compatibility patch for the cluster's older glibc (`bench/hpc/patch_glibc.py`).
+
 ## Pipeline
 
 ```mermaid
@@ -91,7 +129,7 @@ The sample problem states the input layout, the output, and the constraints. Vag
 ## Limits
 
 - Both oracles, the input draft, and the coder are the same model. A mistake they share can still agree, and that case will be graded.
-- Each side is capped at four cases. This is not a contest benchmark, and the repo does not ship a hidden external suite.
+- Each side is capped at four cases. The benchmark above uses an external hidden suite, which is not shipped here because its licence is unclear.
 - If the sanitizer rebuild cannot be linked, the run continues and records `sanitizer: unavailable`. A crash in a sanitizer binary that did compile is sent back to the critic.
 - The container has no network, a memory cap, a process cap, and dropped Linux capabilities. It runs as root and can write its temp mount.
 - Three coder attempts. After that the public failure stands, and held-out tests are scored only when the public suite has already passed.
