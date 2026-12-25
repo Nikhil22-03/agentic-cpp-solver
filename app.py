@@ -20,10 +20,10 @@ with st.sidebar:
     st.header("How a run is scored")
     st.markdown(
         """
-1. Two oracles solve each drafted input inside Docker. A case is kept only when they agree.
+1. Statement samples are kept as public tests. Drafted cases need agreement from two oracles that have been screened against the samples.
 2. The coder is repaired from the **public** failures only, for at most three attempts.
 3. After those pass, the same binary is scored on **held-out** cases. That score is not sent back for repair.
-4. A sanitizer build runs when the public tests pass. A sanitizer crash comes back to the critic. A missing sanitizer toolchain does not.
+4. A sanitizer build runs when the public tests pass. A sanitizer report or crash can come back to the critic. A timeout or kill is inconclusive.
         """
     )
     st.caption("A green run means the public suite and the held-out suite both passed. It does not mean the program is proven correct.")
@@ -61,7 +61,7 @@ def _banner(state: dict):
     text = headline(state)
     if status == "success":
         st.success(text)
-    elif status == "hidden_mismatch":
+    elif status in {"hidden_mismatch", "public_only"}:
         st.warning(text)
     elif status:
         st.error(text)
@@ -80,7 +80,7 @@ def _metrics(state: dict):
     columns[0].metric("Public", f"{state.get('public_passed', 0)}/{state.get('public_total', 0)}")
     columns[1].metric("Held-out", held)
     columns[2].metric("Sanitizer", state.get("sanitizer") or "n/a")
-    columns[3].metric("Attempts", state.get("iteration_count") or 0)
+    columns[3].metric("Selected attempt", state.get("best_attempt") or "n/a")
 
 
 def _show_tests(title: str, tests: list, note: str):
@@ -111,7 +111,7 @@ def _render(node_name: str, update: dict):
         _show_tests(
             f"Public tests ({len(update.get('public_tests') or [])})",
             update.get("public_tests") or [],
-            "These cases are used for repair. Expected output is kept only where both oracles agreed.",
+            "Statement samples and drafted cases agreed by two oracles are used for repair.",
         )
         _show_tests(
             f"Held-out tests ({len(update.get('hidden_tests') or [])})",
@@ -136,6 +136,8 @@ def _render(node_name: str, update: dict):
             st.code(update["current_code"], language="cpp")
     elif node_name == "critic":
         st.markdown(update.get("critic_feedback") or "")
+    elif node_name == "finish" and update.get("execution_status") in {"api_error", "no_program"}:
+        st.write(update.get("execution_logs") or headline(update))
     elif node_name == "executor":
         st.write(f"Sandbox status: `{update.get('execution_status')}`")
         if update.get("execution_logs"):
@@ -163,14 +165,17 @@ def run_pipeline(problem_text: str):
             final["execution_logs"] = str(exc)
             st.exception(exc)
         path = save_trace(final)
-        label = "Finished" if final.get("execution_status") == "success" else "Finished with failures"
-        state = "complete" if final.get("execution_status") in {"success", "hidden_mismatch"} else "error"
+        status = final.get("execution_status")
+        label = {"success": "Finished", "public_only": "Public tests passed", "no_program": "No program returned"}.get(
+            status, "Finished with failures",
+        )
+        state = "complete" if status in {"success", "hidden_mismatch", "public_only"} else "error"
         box.update(label=label, state=state, expanded=True)
     _banner(final)
     _metrics(final)
     st.caption(f"Trace saved to `{path}`.")
     if final.get("current_code"):
-        with st.expander("Latest C++", expanded=True):
+        with st.expander("Selected C++", expanded=True):
             st.code(final["current_code"], language="cpp")
 
 

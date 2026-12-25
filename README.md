@@ -4,18 +4,20 @@
 
 A local pipeline that writes a C++ program, compiles it in Docker, and scores it with two different test sets.
 
-Public tests are what the coder is repaired against. Held-out tests are scored once, after those public tests pass, and are not given to the critic. A drafted input is kept only when two oracles agree on the output. Agreement is a filter for a conflicting answer key. It is not a proof that the output is right.
+Public tests start with samples from the statement. Drafted inputs are graded when two oracles that survived sample screening agree. The critic and coder use public failures for up to three attempts. The pipeline returns the attempt with the most samples passed, then the most agreed public cases passed, then the earliest attempt. Held-out cases are scored after the public tests pass and stay out of model prompts. The oracles can still share a wrong answer.
 
 ## What a result means
 
 | Status | Meaning |
 | --- | --- |
-| `success` | The public tests passed, and every agreed held-out test passed. |
+| `success` | The public tests passed, at least one held-out test was scored, all held-out tests passed, and the sanitizer reported no failure. |
+| `public_only` | The public tests passed and there were no agreed held-out tests. |
 | `hidden_mismatch` | The public tests passed. At least one held-out test failed. The repair loop never saw those cases. |
-| `no_tests` | The oracles did not agree on any public input, so nothing was graded. |
-| `test_failed`, `compilation_error`, `runtime_error`, `timeout`, `sanitizer_error` | The public suite still failed. The coder gets at most three attempts. |
+| `no_tests` | No statement samples or agreed public tests were available. |
+| `test_failed`, `compilation_error`, `runtime_error`, `timeout`, `output_limit`, `sanitizer_error` | The selected attempt failed a build, public test, or sanitizer check. |
 | `sandbox_error` | Docker or the local image could not run the program. |
-| `api_error` | A model call failed, or the model did not return a program. |
+| `api_error` | A model provider call failed. An earlier graded program is still returned when available. |
+| `no_program` | The coder returned no usable program before any attempt could be graded. |
 
 `runs/<timestamp>.json` stores the contract, both suites, the dropped cases, the code, and the logs. The Streamlit page shows the same split.
 
@@ -33,19 +35,19 @@ A one-line input that contains the two characters `\` and `n` is treated as esca
 ```mermaid
 flowchart TD
   spec[Spec: I/O contract] --> gen[Draft public and held-out inputs]
-  gen --> oracles[Two oracles, Docker only]
-  oracles -->|no agreed public case| stop[Stop]
-  oracles -->|agreed public cases| coder[Coder]
+  gen --> oracles[Screen oracles on samples, ask a third if needed]
+  oracles -->|no public cases| stop[Finish and select best attempt]
+  oracles -->|samples or agreed public cases| coder[Coder]
   coder --> exec[Compile once, run every public case]
   exec -->|public failure, under 3 attempts| critic[Critic sees the public log only]
   critic --> coder
   exec -->|public pass| san[Rebuild with ASan and UBSan]
   san -->|sanitizer crash| critic
-  san -->|clean or toolchain missing| hidden[Score held-out cases]
+  san -->|no sanitizer failure| hidden[Score held-out cases]
   hidden --> stop
 ```
 
-Every model call uses `GROQ_MODEL` (default `openai/gpt-oss-20b`). The two oracles differ by prompt, not by a second provider.
+Every model call uses `GROQ_MODEL` (default `openai/gpt-oss-20b`) and `MODEL_MAX_TOKENS` (default 4096). Empty and cut-off replies get one retry. The oracles use different prompts with the same model.
 
 ## Setup
 
@@ -69,7 +71,7 @@ python cli.py --file examples/max_integer.txt
 
 On macOS or Linux, activate the venv with `source venv/bin/activate` and copy the env file with `cp .env.example .env`.
 
-The sample problem states the input layout, the output, and the constraints. Vague statements mostly die at the oracle step, which is the point of refusing to grade a case the two oracles do not agree on.
+The sample problem states the input layout, the output, the constraints, and one example.
 
 ## Layout
 
@@ -90,8 +92,7 @@ The sample problem states the input layout, the output, and the constraints. Vag
 
 ## Limits
 
-- Both oracles, the input draft, and the coder are the same model. A mistake they share can still agree, and that case will be graded.
-- Each side is capped at four cases. This is not a contest benchmark, and the repo does not ship a hidden external suite.
-- If the sanitizer rebuild cannot be linked, the run continues and records `sanitizer: unavailable`. A crash in a sanitizer binary that did compile is sent back to the critic.
+- Each drafted suite is capped at four inputs. Statement samples are kept in addition to that cap.
+- A sanitizer timeout or kill is recorded as `inconclusive`. A failed rebuild is usually `unavailable`. Sanitizer reports and other crashes can trigger repair.
 - The container has no network, a memory cap, a process cap, and dropped Linux capabilities. It runs as root and can write its temp mount.
-- Three coder attempts. After that the public failure stands, and held-out tests are scored only when the public suite has already passed.
+- The coder gets up to three attempts. A program that compiles ranks ahead of one that fails to compile. The trace records every evaluated attempt and the reason the run stopped.

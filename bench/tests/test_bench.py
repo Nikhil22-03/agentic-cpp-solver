@@ -8,8 +8,8 @@ from unittest.mock import Mock, patch
 
 import openai
 
-from bench import run_one
-from bench.common import write_json
+from bench import generate, run_one
+from bench.common import ARMS, ROOT, V1, write_json
 from bench.compare import compare_output
 from bench.generate import next_ready, plan
 from bench.llm import MAX_TRIES, TOKEN_CAP, InfraError, Recorder
@@ -96,7 +96,7 @@ class RunTests(unittest.TestCase):
             root = Path(tmp)
             write_json(root / "A" / "p.json", {"arm": "A", "id": "p", **row})
             write_json(root / "data" / "visible" / "p.json", visible)
-            with patch.object(run_one, "ROOT", root), patch.object(run_one, "Recorder") as factory:
+            with patch.object(run_one, "DATA", root / "data"), patch.object(run_one, "Recorder") as factory:
                 self.assertEqual(run_one.run("B", "p", root), "no_program")
                 factory.assert_not_called()
             self.assertTrue((root / "B" / "p.json").is_file())
@@ -164,8 +164,8 @@ class RunTests(unittest.TestCase):
             write_json(out / "A" / "p.json", {"arm": "A", "id": "p", "outcome": "no_program"})
             write_json(out / "infra" / "B_q_old.json", {"arm": "B", "id": "q", "outcome": "infra_error"})
             rows = [{"id": "p"}, {"id": "q"}]
-            ordered, pending, done = plan(rows, ["A", "B", "C"], out)
-            self.assertEqual(ordered, plan(rows[::-1], ["A", "B", "C"], out)[0])
+            ordered, pending, done = plan(rows, ["A", "B", "C", "D"], out)
+            self.assertEqual(ordered, plan(rows[::-1], ["A", "B", "C", "D"], out)[0])
             self.assertNotIn(("A", "p"), pending)
             self.assertIn(("B", "q"), pending)
             jobs = [("B", "q"), ("B", "p"), ("A", "q")]
@@ -174,6 +174,23 @@ class RunTests(unittest.TestCase):
             self.assertIsNone(next_ready(jobs, done))
             done.add(("A", "q"))
             self.assertEqual(next_ready(jobs, done), ("B", "q"))
+
+
+    def test_version_2_records(self):
+        done = run_one.map_pipeline({"execution_status": "success", "current_code": "signed main() {}"}, "finish")
+        self.assertEqual(done["outcome"], "program")
+        down = {"execution_status": "api_error", "stop_reason": "provider_error", "current_code": "int main() {}"}
+        self.assertEqual(run_one.map_pipeline(down, "finish")["outcome"], "infra_error")
+        with patch("sys.argv", ["run_one", "--arm", "C", "--id", "p", "--out", "x"]), self.assertRaises(SystemExit):
+            run_one.main()
+
+    def test_only_d_runs_from_this_folder(self):
+        with TemporaryDirectory() as tmp, patch.object(generate.subprocess, "run", return_value=NS(returncode=0)) as run:
+            for arm in ARMS:
+                generate.launch(Path(tmp), arm, "p")
+            folders = [call.kwargs["cwd"] for call in run.call_args_list]
+        self.assertEqual(folders, [V1, V1, V1, ROOT.parent])
+        self.assertNotEqual(V1, ROOT.parent)
 
 
 class RecorderTests(unittest.TestCase):

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Usage, from the repo root: bash bench/hpc/run_remote.sh pilot 3
+# Usage, from the repo root: bash bench/hpc/run_remote.sh holdout 5
 # Opens a tunnel to the vLLM job, then runs (or resumes) generation. The key is never written locally.
 set -u
 SPLIT=$1; WORKERS=${2:-3}; HOST=${BENCH_SSH_HOST:-rachel}; DIR=${BENCH_REMOTE_DIR:-cpp-bench}
@@ -20,4 +20,4 @@ trap 'kill $TUNNEL 2>/dev/null' EXIT
 for _ in $(seq 1 20); do curl -sf -m 3 http://127.0.0.1:18765/health >/dev/null && break; sleep 1; done
 curl -sf -m 3 http://127.0.0.1:18765/health >/dev/null || { echo "Tunnel or server not healthy"; exit 1; }
 export BENCH_API_KEY="$(q "cat $DIR/api_key")" BENCH_BASE_URL=http://127.0.0.1:18765/v1
-venv/Scripts/python -X utf8 -m bench.generate --split "$SPLIT" --workers "$WORKERS"
+"${BENCH_PYTHON:-../agentic-cpp-solver/venv/Scripts/python}" -X utf8 -m bench.generate --split "$SPLIT" --workers "$WORKERS"

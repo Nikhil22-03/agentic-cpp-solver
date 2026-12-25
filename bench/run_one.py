@@ -7,12 +7,12 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from platform import python_version
 
-from bench.common import ARMS, MODEL, ROOT, finished_record, read_json, write_json
+from bench.common import ARMS, DATA, MODEL, finished_record, read_json, write_json
 from bench.compare import decimal_token
 from bench.llm import InfraError, Recorder
 from docker_sandbox import Sandbox, SandboxError, image_name
 from grading import MAX_ATTEMPTS, grade_cases
-from parsing import extract_cpp
+from parsing import extract_cpp, has_main
 from state import initial_state
 
 CONTRACT = "\nContract:\n<<CONTRACT>>\n\n"
@@ -50,7 +50,7 @@ def add_attempt(row, code):
 
 def program(text):
     code = extract_cpp(text or "")
-    return code if "int main" in code else ""
+    return code if has_main(code) else ""
 
 
 def baseline(row, visible, nodes, complete, prior=None):
@@ -85,7 +85,7 @@ def baseline(row, visible, nodes, complete, prior=None):
 
 def map_pipeline(state, status_node):
     status = state.get("execution_status")
-    if status == "sandbox_error":
+    if status == "sandbox_error" or (status == "api_error" and state.get("stop_reason") == "provider_error"):
         return {"outcome": "infra_error", "infra_error": state.get("execution_logs")}
     if status == "api_error":
         if status_node == "oracles":
@@ -105,7 +105,7 @@ def map_pipeline(state, status_node):
             reason = "oracle_error"
         return {"outcome": "no_tests", "no_tests_reason": reason}
     code = state.get("current_code") or ""
-    return {"outcome": "program", "final_code": code} if "int main" in code else {"outcome": "no_program"}
+    return {"outcome": "program", "final_code": code} if has_main(code) else {"outcome": "no_program"}
 
 
 def pipeline(row, statement, app):
@@ -119,7 +119,7 @@ def pipeline(row, statement, app):
             if "execution_status" in update:
                 status_node = node
             if node == "coder":
-                add_attempt(row, update["current_code"])
+                add_attempt(row, update.get("current_code") or "")
                 if update.get("execution_status"):
                     row["attempts"][-1]["result"] = {
                         "status": update["execution_status"], "log": update["execution_logs"],
@@ -145,7 +145,7 @@ def run(arm, problem_id, out):
     prior = finished_record(out, "A", problem_id) if arm == "B" else None
     if arm == "B" and prior is None:
         raise SystemExit(f"B requires the finished A record at {out / 'A' / (problem_id + '.json')}")
-    visible = read_json(ROOT / "data" / "visible" / f"{problem_id}.json")
+    visible = read_json(DATA / "visible" / f"{problem_id}.json")
     started = datetime.now(timezone.utc)
     start = time.monotonic()
     row = {
@@ -180,7 +180,7 @@ def run(arm, problem_id, out):
                         recorder.calls[-1]["node"] = "coder"
 
             try:
-                if arm == "C":
+                if arm in ("C", "D"):
                     from graph import app
                     install()
                     pipeline(row, visible["statement"], app)
@@ -207,6 +207,8 @@ def main():
     parser.add_argument("--id", required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
+    if args.arm != "D":
+        parser.error("Arms A, B and C run from the version 1 folder. Use bench.generate.")
     return 2 if run(args.arm, args.id, args.out) == "infra_error" else 0
 
 

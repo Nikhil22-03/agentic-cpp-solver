@@ -2,7 +2,7 @@ import argparse
 from collections import Counter
 from pathlib import Path
 
-from bench.common import ARMS, DIFFICULTIES, digest, finished_record, json_text, problems, read_json, write_json
+from bench.common import ARMS, DIFFICULTIES, SPLITS, digest, finished_record, json_text, problems, read_json, write_json
 from bench.llm import TOKEN_CAP
 from bench.stats import mcnemar, paired_interval, wilson
 
@@ -131,18 +131,18 @@ def summarize(out, rows, records, grades):
     }
     differences = {
         f"{left} - {right}": difference(rows, results, left, right)
-        for left, right in (("C", "A"), ("B", "A"), ("C", "B"))
+        for left, right in (("D", "A"), ("D", "B"), ("D", "C"), ("C", "A"), ("B", "A"))
     }
-    by_status = {}
+    by_status = {"C": {}, "D": {}}
     for (arm, problem_id), record in records.items():
-        if arm != "C":
+        if arm not in by_status:
             continue
         state = record.get("final_state") or {}
         status = state.get("execution_status") or "unknown"
         result = results[arm, problem_id]
         verdict = "unscored" if result is None else "solved" if result else "unsolved"
-        by_status.setdefault(status, Counter())[verdict] += 1
-    c_success = by_status.get("success", Counter())
+        by_status[arm].setdefault(status, Counter())[verdict] += 1
+    success = {arm: groups.get("success", Counter()) for arm, groups in by_status.items()}
     infra = Counter()
     ids = {row["id"] for row in rows}
     for path in (out / "infra").glob("*.json"):
@@ -152,8 +152,10 @@ def summarize(out, rows, records, grades):
     return {
         "pass_rates": rates, "paired_differences": differences, "primary_alpha": 0.05,
         "arms": {arm: arm_summary(arm, rows, records, grades, results) for arm in ARMS},
-        "C_status_vs_true": by_status,
-        "C_success_precision": rate([True] * c_success["solved"] + [False] * c_success["unsolved"]),
+        "status_vs_true": by_status,
+        "success_precision": {
+            arm: rate([True] * row["solved"] + [False] * row["unsolved"]) for arm, row in success.items()
+        },
         "infra_errors": {arm: infra[arm] for arm in ARMS},
     }
 
@@ -185,7 +187,9 @@ def display(summary):
          interval(row["95_ci"]), number(row["mcnemar_p"]))
         for key, row in summary["paired_differences"].items()
     ])
-    print("\nPrimary contrast C - A, alpha 0.05. Secondary p-values are unadjusted.")
+    if any(row["n"] != summary["arms"]["A"]["n_expected"] for row in summary["paired_differences"].values()):
+        print("\nINCOMPLETE: some results are missing. These comparisons are not the planned analysis.")
+    print("\nPrimary contrast D - A, alpha 0.05. Secondary p-values are unadjusted.")
     arms = summary["arms"]
     table("Outcomes", ("Arm", "Expected", "Generated", "Scored", "Program", "No program", "No tests", "Infra errors"), [
         (arm, row["n_expected"], row["n_generated"], row["n_scored"], row["outcomes"]["program"],
@@ -203,13 +207,13 @@ def display(summary):
         (arm, row["tokens_per_solved_n"], number(row["tokens_per_solved"]), row["own_replies"], row["own_cutoffs"])
         for arm, row in arms.items()
     ])
-    table("C internal status vs official result", ("Status", "Solved", "Unsolved", "Unscored"), [
-        (status, row["solved"], row["unsolved"], row["unscored"])
-        for status, row in sorted(summary["C_status_vs_true"].items())
+    table("Internal status vs official result", ("Arm", "Status", "Solved", "Unsolved", "Unscored"), [
+        (arm, status, row["solved"], row["unsolved"], row["unscored"])
+        for arm, groups in summary["status_vs_true"].items() for status, row in sorted(groups.items())
     ])
-    precision = summary["C_success_precision"]
-    print(f"\nC success precision: {precision['solved']}/{precision['n']} ({pct(precision['rate'])}).")
-    repairs = [(arm, arms[arm]["repairs"]) for arm in ("B", "C")]
+    for arm, row in summary["success_precision"].items():
+        print(f"\n{arm} success precision: {row['solved']}/{row['n']} ({pct(row['rate'])}).")
+    repairs = [(arm, arms[arm]["repairs"]) for arm in ("B", "C", "D")]
     table("Repair results from attempt 1 to final", ("Arm", "n", "Rescued", "Broken", "Unchanged", "Unscored"), [
         (arm, sum(row.values()) - row["unscored"], row["rescued"], row["broken"], row["unchanged"], row["unscored"])
         for arm, row in repairs
@@ -219,7 +223,7 @@ def display(summary):
 def main():
     parser = argparse.ArgumentParser(description="Summarize benchmark results")
     parser.add_argument("--in", dest="out", type=Path, required=True)
-    parser.add_argument("--split", choices=("pilot", "final"))
+    parser.add_argument("--split", choices=SPLITS)
     args = parser.parse_args()
     rows = problems(args.split or args.out.name)
     summary = summarize(args.out, rows, *load(args.out, rows))

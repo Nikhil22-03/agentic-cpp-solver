@@ -1,8 +1,15 @@
+import math
+import re
+from itertools import combinations
+
+
+INTEGER = re.compile(r"[+-]?\d{1,4000}")
 OUTPUT_MODES = ("exact", "tokens", "numeric", "unordered_lines")
 MAX_ATTEMPTS = 3
 REPAIR_STATUSES = frozenset(
-    {"compilation_error", "runtime_error", "timeout", "test_failed", "sanitizer_error"}
+    {"compilation_error", "runtime_error", "timeout", "test_failed", "sanitizer_error", "output_limit"}
 )
+TEST_SOURCES = {"sample": "from the problem statement", "oracles": "agreed by two oracles"}
 
 
 def normalize_stdin(raw: str) -> str:
@@ -26,9 +33,9 @@ def clean_contract(data: dict | None) -> dict:
         mode = "tokens"
     try:
         tolerance = float(data.get("numeric_tolerance", 1e-4))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         tolerance = 1e-4
-    if tolerance < 0:
+    if not math.isfinite(tolerance) or tolerance < 0:
         tolerance = 1e-4
     return {
         "output_mode": mode,
@@ -91,8 +98,8 @@ def collect_inputs(public_items, hidden_items, limit: int = 4) -> tuple[list[str
 
 
 def compare_output(actual: str, expected: str, mode: str = "tokens", tolerance: float = 1e-4) -> bool:
-    actual_text = str(actual).replace("\r\n", "\n").replace("\r", "\n").strip()
-    expected_text = str(expected).replace("\r\n", "\n").replace("\r", "\n").strip()
+    actual_text = str(actual).replace("\r\n", "\n").replace("\r", "\n")
+    expected_text = str(expected).replace("\r\n", "\n").replace("\r", "\n")
     if mode not in OUTPUT_MODES:
         mode = "tokens"
     if mode == "exact":
@@ -105,9 +112,10 @@ def compare_output(actual: str, expected: str, mode: str = "tokens", tolerance: 
 
 
 def _exact_lines(text: str) -> list[str]:
-    if not text:
-        return []
-    return [line.rstrip() for line in text.split("\n")]
+    lines = [line.rstrip() for line in text.split("\n")]
+    while lines and not lines[-1]:
+        lines.pop()
+    return lines
 
 
 def _numeric_tokens(actual: str, expected: str, tolerance: float) -> bool:
@@ -116,10 +124,17 @@ def _numeric_tokens(actual: str, expected: str, tolerance: float) -> bool:
     if len(actual_tokens) != len(expected_tokens):
         return False
     for got, want in zip(actual_tokens, expected_tokens):
-        try:
-            if abs(float(got) - float(want)) > tolerance:
+        if got == want:
+            continue
+        if INTEGER.fullmatch(got) and INTEGER.fullmatch(want):
+            if int(got) != int(want):
                 return False
+            continue
+        try:
+            a, b = float(got), float(want)
         except ValueError:
+            return False
+        if not (math.isfinite(a) and math.isfinite(b) and abs(a - b) <= tolerance * max(1, abs(b))):
             return False
     return True
 
@@ -136,16 +151,19 @@ def grade_cases(tests: list[dict], runs: list[dict], mode: str, tolerance: float
         return {
             "status": "sandbox_error",
             "passed": 0,
+            "samples_passed": 0,
             "total": len(tests),
             "log": f"{label}: sandbox returned {len(runs)} results for {len(tests)} cases.",
         }
     rows = []
     passed = 0
+    samples_passed = 0
     for index, (test, run) in enumerate(zip(tests, runs), start=1):
         run_status = run.get("status") or "runtime_error"
         actual = run.get("stdout") or ""
         if run_status == "success" and compare_output(actual, test.get("expected", ""), mode, tolerance):
             passed += 1
+            samples_passed += test.get("source") == "sample"
             rows.append({"index": index, "ok": True, "status": "passed"})
             continue
         status = run_status if run_status != "success" else "wrong_answer"
@@ -158,6 +176,7 @@ def grade_cases(tests: list[dict], runs: list[dict], mode: str, tolerance: float
                 "expected": test.get("expected", ""),
                 "actual": actual,
                 "stderr": run.get("stderr") or "",
+                "source": TEST_SOURCES.get(test.get("source")),
             }
         )
     bad = [row for row in rows if not row["ok"]]
@@ -169,11 +188,14 @@ def grade_cases(tests: list[dict], runs: list[dict], mode: str, tolerance: float
             status = "timeout"
         elif kinds == {"runtime_error"}:
             status = "runtime_error"
+        elif kinds == {"output_limit"}:
+            status = "output_limit"
         else:
             status = "test_failed"
     return {
         "status": status,
         "passed": passed,
+        "samples_passed": samples_passed,
         "total": len(tests),
         "log": _render_grade(label, passed, len(tests), bad),
     }
@@ -183,7 +205,8 @@ def _render_grade(label: str, passed: int, total: int, failures: list[dict]) -> 
     lines = [f"{label}: {passed}/{total} passed."]
     for row in failures:
         lines.append("")
-        lines.append(f"Test {row['index']} ({row['status']})")
+        source = f", {row['source']}" if row.get("source") else ""
+        lines.append(f"Test {row['index']} ({row['status']}{source})")
         lines.append("Input:")
         lines.append(_clip(row.get("input", "")))
         lines.append("Expected:")
@@ -194,10 +217,7 @@ def _render_grade(label: str, passed: int, total: int, failures: list[dict]) -> 
         if row.get("stderr"):
             lines.append("Stderr:")
             lines.append(_clip(row["stderr"]))
-    text = "\n".join(lines)
-    if len(text) <= 6000:
-        return text
-    return text[:6000] + "\n...[truncated]"
+    return _clip("\n".join(lines), 6000)
 
 
 def partition_oracle_results(
@@ -207,61 +227,50 @@ def partition_oracle_results(
     oracle_b: list[dict],
     mode: str,
     tolerance: float,
+    *,
+    oracle_c: list[dict] | None = None,
 ) -> dict:
-    def align(results: list[dict], count: int) -> list[dict]:
-        rows = []
-        for index in range(count):
-            if index < len(results) and isinstance(results[index], dict):
-                rows.append(results[index])
-            else:
-                rows.append({"ok": False, "error": "missing oracle result"})
-        return rows
+    results = [oracle_a, oracle_b]
+    if oracle_c is not None:
+        results.append(oracle_c)
 
-    def take(inputs: list[str], left: list[dict], right: list[dict], split: str):
+    def take(inputs: list[str], offset: int, split: str):
         agreed = []
         dropped = []
-        for test_input, first, second in zip(inputs, left, right):
-            if not first.get("ok") or not second.get("ok"):
-                error = first.get("error") if not first.get("ok") else second.get("error")
+        for index, test_input in enumerate(inputs, start=offset):
+            rows = [result[index] if index < len(result) else {} for result in results]
+            outputs = [str(row.get("output", "")) for row in rows if row.get("ok")]
+            match = next(
+                (first for first, second in combinations(outputs, 2)
+                 if compare_output(second, first, mode, tolerance)),
+                None,
+            )
+            if match is not None:
+                agreed.append({"input": test_input, "expected": match.rstrip()})
+            elif len(outputs) < 2:
+                error = next((row["error"] for row in rows if row.get("error")), "missing oracle result")
                 dropped.append(
                     {
                         "split": split,
                         "input": test_input,
                         "reason": "oracle_error",
-                        "detail": _clip(error or "oracle failed", 300),
+                        "detail": _clip(error, 300),
                     }
                 )
-                continue
-            output_a = str(first.get("output", ""))
-            output_b = str(second.get("output", ""))
-            if not compare_output(output_a, output_b, mode, tolerance):
+            else:
                 dropped.append(
                     {
                         "split": split,
                         "input": test_input,
                         "reason": "disagreement",
-                        "oracle_a": _clip(output_a, 300),
-                        "oracle_b": _clip(output_b, 300),
+                        "oracle_a": _clip(outputs[0], 300),
+                        "oracle_b": _clip(outputs[1], 300),
                     }
                 )
-                continue
-            agreed.append({"input": test_input, "expected": output_a.strip()})
         return agreed, dropped
 
-    public_count = len(public_inputs)
-    agreed_public, dropped_public = take(
-        public_inputs,
-        align(oracle_a, public_count),
-        align(oracle_b, public_count),
-        "public",
-    )
-    hidden_start = public_count
-    agreed_hidden, dropped_hidden = take(
-        hidden_inputs,
-        align(oracle_a[hidden_start:], len(hidden_inputs)),
-        align(oracle_b[hidden_start:], len(hidden_inputs)),
-        "hidden",
-    )
+    agreed_public, dropped_public = take(public_inputs, 0, "public")
+    agreed_hidden, dropped_hidden = take(hidden_inputs, len(public_inputs), "hidden")
     return {
         "public_tests": agreed_public,
         "hidden_tests": agreed_hidden,
@@ -269,14 +278,19 @@ def partition_oracle_results(
     }
 
 
+def sanitizer_result(run: dict) -> str:
+    stderr = run.get("stderr") or ""
+    if run.get("status") == "timeout" or run.get("killed") or stderr.startswith("Killed: probably out of memory"):
+        return "inconclusive"
+    if any(marker in stderr for marker in ("AddressSanitizer:", "UndefinedBehaviorSanitizer:", "runtime error:")):
+        return "failed"
+    if run.get("status") == "output_limit":
+        return "inconclusive"
+    return "passed" if run.get("status") == "success" else "failed"
+
+
 def sanitizer_tripped(runs: list[dict]) -> bool:
-    for run in runs:
-        stderr = run.get("stderr") or ""
-        if run.get("status") != "success":
-            return True
-        if "AddressSanitizer" in stderr or "UndefinedBehaviorSanitizer" in stderr or "runtime error:" in stderr:
-            return True
-    return False
+    return any(sanitizer_result(run) == "failed" for run in runs)
 
 
 def final_status(
@@ -290,7 +304,9 @@ def final_status(
         return public_status
     if sanitizer == "failed":
         return "sanitizer_error"
-    if hidden_scored and hidden_total and hidden_passed < hidden_total:
+    if not hidden_total:
+        return "public_only"
+    if not hidden_scored or hidden_passed != hidden_total:
         return "hidden_mismatch"
     return "success"
 
@@ -324,20 +340,34 @@ def headline(state: dict) -> str:
         held = f"{state.get('hidden_passed', 0)}/{state.get('hidden_total')} held-out"
     sanitizer = state.get("sanitizer") or "n/a"
     attempts = state.get("iteration_count") or 0
-    if status == "success" and state.get("hidden_scored") and state.get("hidden_total"):
+    if status == "success":
         lead = "Passed public tests and held-out tests."
-    elif status == "success":
+    elif status == "public_only":
         lead = "Passed public tests. No agreed held-out tests to score."
     elif status == "hidden_mismatch":
         lead = "Passed public tests. Failed held-out tests the repair loop never saw."
     elif status == "no_tests":
-        lead = "No public test had both oracles agree. Nothing was graded."
+        lead = "No statement samples or agreed public tests. Nothing was graded."
+    elif status == "no_program":
+        lead = "The coder returned no usable program."
     elif status == "api_error":
         lead = "The model call failed."
     elif status == "sandbox_error":
         lead = "The Docker sandbox could not run."
     elif status == "sanitizer_error":
-        lead = "Public tests passed, then the sanitizer build failed."
+        lead = "Public tests passed, then the sanitizer run failed."
+    elif status == "compilation_error":
+        lead = "The program did not compile."
+    elif status == "runtime_error":
+        lead = "The program crashed on public tests."
+    elif status == "timeout":
+        lead = "Compilation or public tests timed out."
+    elif status == "output_limit":
+        lead = "The program exceeded the public test output limit."
+    elif status == "test_failed":
+        lead = "Some public tests failed."
     else:
         lead = f"Stopped with status {status}."
-    return f"{lead} {public}, {held}, sanitizer {sanitizer}, attempts {attempts}."
+    best = state.get("best_attempt")
+    attempt_info = f"selected attempt {best} of {len(state.get('attempts') or [])}" if best else f"attempts {attempts}"
+    return f"{lead} {public}, {held}, sanitizer {sanitizer}, {attempt_info}."

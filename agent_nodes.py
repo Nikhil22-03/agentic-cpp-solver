@@ -5,7 +5,9 @@ are scored after the public suite passes and are not fed back into the loop.
 """
 
 import os
+import re
 from pathlib import Path
+from typing import NamedTuple
 
 from dotenv import load_dotenv
 from groq import Groq
@@ -16,21 +18,35 @@ from rich.syntax import Syntax
 
 from docker_sandbox import Sandbox, SandboxError, run_oracles
 from grading import (
+    TEST_SOURCES,
     build_critic_prompt,
     clean_contract,
     collect_inputs,
+    compare_output,
     final_status,
     format_contract,
     grade_cases,
+    normalize_stdin,
     partition_oracle_results,
+    sanitizer_result,
     sanitizer_tripped,
 )
-from parsing import extract_cpp, extract_json_object, extract_python, fill, message_text, strip_think
+from parsing import (
+    extract_cpp,
+    extract_json_object,
+    extract_python,
+    fenced_blocks,
+    fill,
+    has_main,
+    message_text,
+    strip_think,
+)
 from state import AgenticState
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 console = Console()
 _client = None
+DECIMAL = re.compile(r"[+-]?(\d+\.\d*|\.\d+)")
 
 SANITIZER_ENV = [
     "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1:abort_on_error=1",
@@ -131,6 +147,24 @@ Public failure report:
 """
 
 
+ORACLE_C = """Write a straightforward Python solution as a function named oracle(test_input: str) -> str.
+Restate the task in your own steps before implementing it.
+Check your solution against the sample input and output in the statement.
+The function takes stdin and returns stdout. Return a Python code block.
+
+Contract:
+<<CONTRACT>>
+
+Problem:
+<<PROBLEM>>
+"""
+
+
+class CompletionError(NamedTuple):
+    kind: str
+    detail: str
+
+
 def get_client() -> Groq:
     global _client
     if _client is None:
@@ -138,32 +172,52 @@ def get_client() -> Groq:
     return _client
 
 
-def complete(prompt: str, temperature: float) -> tuple[str | None, str | None]:
-    if not os.getenv("GROQ_API_KEY"):
-        return None, "GROQ_API_KEY is missing. Add it to .env and restart."
+def complete(prompt: str, temperature: float, extract=None, required=False) -> tuple[str | None, CompletionError | None]:
+    if _client is None and not os.getenv("GROQ_API_KEY"):
+        return None, CompletionError("provider", "GROQ_API_KEY is missing. Add it to .env and restart.")
     model = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
-    try:
-        response = get_client().chat.completions.create(
-            messages=[{"role": "user", "content": prompt}],
-            model=model,
-            temperature=temperature,
-            max_tokens=4096,
-        )
-        text = strip_think(message_text(response.choices[0].message.content))
-    except Exception as exc:
-        return None, str(exc)
-    if not text.strip():
-        return None, "The model returned an empty response."
-    return text, None
+    for _ in range(2):
+        try:
+            response = get_client().chat.completions.create(
+                messages=[{"role": "user", "content": prompt}],
+                model=model,
+                temperature=temperature,
+                max_tokens=int(os.getenv("MODEL_MAX_TOKENS", "4096")),
+            )
+            choice = response.choices[0]
+            text = strip_think(message_text(choice.message.content))
+        except Exception as exc:
+            return None, CompletionError("provider", str(exc))
+        if getattr(choice, "finish_reason", None) == "length" and not any(
+            block.strip() and (extract is None or extract(block)) for block in fenced_blocks(text)
+        ):
+            error = CompletionError("cut_off", "The model reply reached the token limit.")
+        elif not text:
+            error = CompletionError("empty", "The model returned an empty response.")
+        elif required and not extract(text):
+            error = CompletionError("missing", "No function named oracle.")
+        else:
+            return text, None
+    return None, error
+
+
+def _provider_error(stage: str, error: CompletionError) -> dict:
+    return {
+        "execution_status": "api_error",
+        "execution_logs": f"{stage}: {error.detail}",
+        "stop_reason": "provider_error",
+    }
 
 
 def spec_node(state: AgenticState):
     console.print("\n[bold]SPEC[/bold]  reading the I/O contract")
-    text, err = complete(fill(SPEC_PROMPT, PROBLEM=state["problem_description"]), 0.1)
-    if err or not text:
-        console.print(f"[yellow]Defaulting to token comparison ({err or 'empty response'}).[/yellow]")
-        return {"io_contract": clean_contract(None)}
-    contract = clean_contract(extract_json_object(text))
+    text, err = complete(fill(SPEC_PROMPT, PROBLEM=state["problem_description"]), 0.1, extract_json_object)
+    if err and err.kind == "provider":
+        return _provider_error("Spec", err)
+    contract = clean_contract(extract_json_object(text or ""))
+    # A decimal answer is never compared as text, or a correct program could fail a trusted sample.
+    if any(DECIMAL.fullmatch(token) for sample in state["samples"] for token in sample["output"].split()):
+        contract["output_mode"] = "numeric"
     console.print(f"output comparison: {contract['output_mode']}")
     return {"io_contract": contract}
 
@@ -175,20 +229,17 @@ def test_generator_node(state: AgenticState):
         PROBLEM=state["problem_description"],
         CONTRACT=format_contract(state.get("io_contract")),
     )
-    text, err = complete(prompt, 0.3)
-    if err or not text:
-        console.print(f"[red]Input draft failed: {err}[/red]")
-        return {
-            "candidate_public": [],
-            "candidate_hidden": [],
-            "draft_public_count": 0,
-            "draft_hidden_count": 0,
-            "generator_error": err or "The input generator returned an empty response.",
-        }
-    data = extract_json_object(text) or {}
+    text, err = complete(prompt, 0.3, extract_json_object)
+    if err and err.kind == "provider":
+        return _provider_error("Input generator", err)
+    data = extract_json_object(text or "") or {}
     public, hidden = collect_inputs(data.get("public_inputs"), data.get("hidden_inputs"))
     console.print(f"drafted {len(public)} public, {len(hidden)} held-out")
-    note = None if public else "The input generator returned no usable public inputs."
+    note = None
+    if err:
+        note = err.detail
+    elif not public:
+        note = "The input generator returned no usable public inputs."
     return {
         "candidate_public": public,
         "candidate_hidden": hidden,
@@ -198,81 +249,112 @@ def test_generator_node(state: AgenticState):
     }
 
 
+def _sample_failure(rows: list[dict], samples: list[dict], mode: str, tolerance: float) -> str:
+    if len(rows) != len(samples):
+        return "Missing sample results."
+    passed = 0
+    for index, (row, sample) in enumerate(zip(rows, samples), start=1):
+        if not row.get("ok"):
+            error = row.get("error") or "oracle failed"
+            if row.get("status") == "timeout" or error in {"case timed out", "oracle timed out", "timed out", "timeout"}:
+                continue
+            return f"Sample {index}: {error[:300]}"
+        if not compare_output(row.get("output", ""), sample["expected"], mode, tolerance):
+            return f"Sample {index}: wrong answer."
+        passed += 1
+    return "" if passed else "All samples timed out."
+
+
 def oracle_node(state: AgenticState):
-    console.print("\n[bold]ORACLES[/bold]  keeping a case only when both agree")
-    public_inputs = list(state.get("candidate_public") or [])
-    hidden_inputs = list(state.get("candidate_hidden") or [])
-    if not public_inputs:
-        return {
-            "public_tests": [],
-            "hidden_tests": [],
-            "unverifiable": [],
-            "oracle_sources": [],
-            "execution_status": "no_tests",
-            "execution_logs": state.get("generator_error") or "No public inputs to grade.",
-        }
-    contract_text = format_contract(state.get("io_contract"))
-    problem = state["problem_description"]
-    text_a, err_a = complete(fill(ORACLE_A, PROBLEM=problem, CONTRACT=contract_text), 0.1)
-    text_b, err_b = complete(fill(ORACLE_B, PROBLEM=problem, CONTRACT=contract_text), 0.4)
-    if err_a or err_b or not text_a or not text_b:
-        return {
-            "public_tests": [],
-            "hidden_tests": [],
-            "oracle_sources": [],
-            "execution_status": "api_error",
-            "execution_logs": err_a or err_b or "An oracle response was empty.",
-        }
-    code_a = extract_python(text_a)
-    code_b = extract_python(text_b)
-    if "def oracle" not in code_a or "def oracle" not in code_b:
-        return {
-            "public_tests": [],
-            "hidden_tests": [],
-            "oracle_sources": [code_a, code_b],
-            "execution_status": "no_tests",
-            "execution_logs": "An oracle did not return a function named oracle.",
-        }
-    try:
-        oracle_a, oracle_b = run_oracles([code_a, code_b], public_inputs + hidden_inputs)
-    except SandboxError as exc:
-        return {
-            "public_tests": [],
-            "hidden_tests": [],
-            "oracle_sources": [code_a, code_b],
-            "execution_status": "sandbox_error",
-            "execution_logs": str(exc),
-        }
-    contract = clean_contract(state.get("io_contract"))
-    split = partition_oracle_results(
-        public_inputs,
-        hidden_inputs,
-        oracle_a,
-        oracle_b,
-        contract["output_mode"],
-        contract["numeric_tolerance"],
-    )
-    summary = (
-        f"Agreed public tests: {len(split['public_tests'])}. "
-        f"Agreed held-out tests: {len(split['hidden_tests'])}. "
-        f"Dropped: {len(split['unverifiable'])}."
-    )
-    console.print(summary)
+    console.print("\n[bold]ORACLES[/bold]  screening on statement samples")
+    samples = state["public_tests"]
+    sample_inputs = {normalize_stdin(sample["input"]) for sample in state.get("samples", [])}
+    public = [text for text in state["candidate_public"] if normalize_stdin(text) not in sample_inputs]
+    hidden = [text for text in state["candidate_hidden"] if normalize_stdin(text) not in sample_inputs]
+    sources = []
+    reports = []
     shared = {
-        "hidden_tests": split["hidden_tests"],
-        "unverifiable": split["unverifiable"],
-        "oracle_sources": [code_a, code_b],
-        "public_total": len(split["public_tests"]),
-        "hidden_total": len(split["hidden_tests"]),
+        "public_tests": samples,
+        "hidden_tests": [],
+        "unverifiable": [],
+        "oracle_sources": sources,
+        "oracle_report": reports,
+        "public_total": len(samples),
+        "hidden_total": 0,
     }
-    if not split["public_tests"]:
+    contract = clean_contract(state.get("io_contract"))
+    mode = contract["output_mode"]
+    tolerance = contract["numeric_tolerance"]
+
+    def ask(name, template, temperature):
+        prompt = fill(template, PROBLEM=state["problem_description"], CONTRACT=format_contract(contract))
+        text, error = complete(prompt, temperature, extract_python, required=True)
+        if error and error.kind == "provider":
+            return _provider_error(f"Oracle {name}", error)
+        entry = {"name": name, "status": "usable", "detail": ""}
+        reports.append(entry)
+        if error:
+            status = {"empty": "empty_reply", "cut_off": "cut_off", "missing": "missing_function"}[error.kind]
+            entry.update(status=status, detail=error.detail)
+            return
+        code = extract_python(text)
+        if samples:
+            rows, = run_oracles([code], [sample["input"] for sample in samples])
+            failure = _sample_failure(rows, samples, mode, tolerance)
+            if failure:
+                entry.update(status="failed_sample", detail=failure)
+                return
+        sources.append(code)
+
+    def agree(public_inputs, hidden_inputs, results):
+        first, second, third = (results + [[], [], []])[:3]
+        return partition_oracle_results(
+            public_inputs, hidden_inputs, first, second, mode, tolerance, oracle_c=third,
+        )
+
+    if public:
+        try:
+            for name, prompt, temperature in [("A", ORACLE_A, 0.1), ("B", ORACLE_B, 0.4)]:
+                error = ask(name, prompt, temperature)
+                if error:
+                    return {**shared, **error}
+            results = run_oracles(sources, public) if len(sources) >= 2 else []
+            agreed = agree(public, [], results)
+            if not agreed["public_tests"]:
+                error = ask("C", ORACLE_C, 0.3)
+                if error:
+                    return {**shared, **error}
+                if len(sources) >= 2 and len(sources) > len(results):
+                    results += run_oracles(sources[len(results):], public)
+                agreed = agree(public, [], results)
+            if agreed["public_tests"] and hidden:
+                held = agree([], hidden, run_oracles(sources, hidden))
+                agreed["hidden_tests"] = held["hidden_tests"]
+                agreed["unverifiable"] += held["unverifiable"]
+        except SandboxError as exc:
+            return {**shared, "execution_status": "sandbox_error", "execution_logs": str(exc)}
+        shared.update(
+            public_tests=samples + [{**test, "source": "oracles"} for test in agreed["public_tests"]],
+            hidden_tests=agreed["hidden_tests"],
+            unverifiable=agreed["unverifiable"],
+        )
+    shared["public_total"] = len(shared["public_tests"])
+    shared["hidden_total"] = len(shared["hidden_tests"])
+    if not shared["public_tests"]:
         return {
             **shared,
-            "public_tests": [],
             "execution_status": "no_tests",
-            "execution_logs": "No public input survived both oracles.\n" + summary,
+            "execution_logs": state.get("generator_error") or "No statement samples or agreed public cases.",
         }
-    return {**shared, "public_tests": split["public_tests"], "execution_status": None, "execution_logs": summary}
+    summary = (
+        f"Statement samples: {len(samples)}. "
+        f"Agreed public tests: {shared['public_total'] - len(samples)}. "
+        f"Agreed held-out tests: {shared['hidden_total']}. "
+        f"Dropped: {len(shared['unverifiable'])}."
+    )
+    console.print(summary)
+    return {**shared, "execution_status": None, "execution_logs": summary}
+
 
 
 def coder_node(state: AgenticState):
@@ -290,21 +372,15 @@ def coder_node(state: AgenticState):
         )
     else:
         prompt = fill(CODER_PROMPT, PROBLEM=state["problem_description"], CONTRACT=contract_text)
-    text, err = complete(prompt, 0.2)
-    if err or not text:
+    text, err = complete(prompt, 0.2, extract_cpp)
+    if err and err.kind == "provider":
+        return _provider_error("Coder", err)
+    code = extract_cpp(text or "")
+    if not code:
         return {
-            "iteration_count": attempt,
-            "current_code": "",
-            "execution_status": "api_error",
-            "execution_logs": err or "The coder returned an empty response.",
-        }
-    code = extract_cpp(text)
-    if "int main" not in code:
-        return {
-            "iteration_count": attempt,
-            "current_code": "",
-            "execution_status": "api_error",
-            "execution_logs": "The coder did not return a C++ program with main.",
+            "execution_status": "no_program",
+            "execution_logs": err.detail if err else "The coder did not return a C++ program with main.",
+            "stop_reason": "coder_no_reply",
         }
     console.print(Panel(Syntax(code, "cpp", theme="monokai", line_numbers=True), title=f"Attempt {attempt}"))
     return {"current_code": code, "iteration_count": attempt, "execution_status": None}
@@ -314,14 +390,14 @@ def _sanitizer_details(tests: list[dict], runs: list[dict]) -> str:
     parts = []
     for index, (test, run) in enumerate(zip(tests, runs), start=1):
         stderr = run.get("stderr") or ""
-        tripped = run.get("status") != "success" or "Sanitizer" in stderr or "runtime error:" in stderr
-        if not tripped:
+        if sanitizer_result(run) != "failed":
             continue
-        parts.append(f"Case {index}\nInput:\n{str(test.get('input', ''))[:800]}\n{stderr[:1500]}")
+        source = TEST_SOURCES.get(test.get("source"), "public")
+        parts.append(f"Case {index} ({source})\nInput:\n{str(test.get('input', ''))[:800]}\n{stderr[:1500]}")
     return "\n".join(parts)[:4000] or "The sanitizer reported a failure."
 
 
-def executor_node(state: AgenticState):
+def _execute(state: AgenticState):
     console.print("\n[bold]SANDBOX[/bold]  compile once, run every public case")
     code = state.get("current_code") or ""
     public = list(state.get("public_tests") or [])
@@ -330,6 +406,8 @@ def executor_node(state: AgenticState):
     mode = contract["output_mode"]
     tolerance = contract["numeric_tolerance"]
     outcome = {
+        "compiled": False,
+        "samples_passed": 0,
         "public_passed": 0,
         "public_total": len(public),
         "hidden_passed": 0,
@@ -338,7 +416,7 @@ def executor_node(state: AgenticState):
         "hidden_logs": "",
         "sanitizer": "skipped",
     }
-    if "int main" not in code:
+    if not has_main(code):
         return {**outcome, "execution_status": "compilation_error", "execution_logs": "The coder returned no C++ program."}
     try:
         with Sandbox(code) as sandbox:
@@ -347,6 +425,7 @@ def executor_node(state: AgenticState):
                 status = "timeout" if compiled["status"] == "timeout" else "compilation_error"
                 console.print(f"[red]{status}[/red]")
                 return {**outcome, "execution_status": status, "execution_logs": compiled["log"]}
+            outcome["compiled"] = True
             graded = grade_cases(
                 public,
                 sandbox.run_all([test["input"] for test in public]),
@@ -355,6 +434,7 @@ def executor_node(state: AgenticState):
                 "Public tests",
             )
             outcome["public_passed"] = graded["passed"]
+            outcome["samples_passed"] = graded["samples_passed"]
             outcome["public_total"] = graded["total"]
             if graded["status"] != "success":
                 console.print(f"[red]{graded['status']} ({graded['passed']}/{graded['total']})[/red]")
@@ -363,8 +443,8 @@ def executor_node(state: AgenticState):
             san_note = ""
             san = sandbox.compile(sanitizer=True)
             if not san["ok"]:
-                outcome["sanitizer"] = "unavailable"
-                san_note = "\n\nSanitizer build was unavailable and was not used for repair:\n" + (san["log"] or "")[:1500]
+                outcome["sanitizer"] = "inconclusive" if san["status"] == "timeout" or san.get("killed") else "unavailable"
+                san_note = f"\n\nSanitizer build {outcome['sanitizer']}:\n" + (san["log"] or "")[:1500]
             else:
                 san_runs = sandbox.run_all(
                     [test["input"] for test in public],
@@ -378,7 +458,11 @@ def executor_node(state: AgenticState):
                     log = graded["log"] + "\n\nSanitizer:\n" + _sanitizer_details(public, san_runs)
                     console.print("[red]sanitizer failure[/red]")
                     return {**outcome, "execution_status": "sanitizer_error", "execution_logs": log}
-                outcome["sanitizer"] = "passed"
+                if any(sanitizer_result(run) == "inconclusive" for run in san_runs):
+                    outcome["sanitizer"] = "inconclusive"
+                    san_note = "\n\nSanitizer run inconclusive (timeout, kill, or output limit)."
+                else:
+                    outcome["sanitizer"] = "passed"
 
             if hidden:
                 hidden_grade = grade_cases(
@@ -391,15 +475,20 @@ def executor_node(state: AgenticState):
                 outcome["hidden_passed"] = hidden_grade["passed"]
                 outcome["hidden_total"] = hidden_grade["total"]
                 outcome["hidden_logs"] = hidden_grade["log"]
+                if hidden_grade["status"] == "sandbox_error":
+                    return {
+                        **outcome, "execution_status": "sandbox_error",
+                        "execution_logs": graded["log"] + "\nHeld-out grading could not run.",
+                    }
             else:
-                outcome["hidden_logs"] = "No held-out input had both oracles agree."
-            outcome["hidden_scored"] = True
+                outcome["hidden_logs"] = "No agreed held-out tests to score."
+            outcome["hidden_scored"] = bool(hidden)
             status = final_status(
                 "success",
                 outcome["sanitizer"],
                 outcome["hidden_passed"],
                 outcome["hidden_total"],
-                True,
+                outcome["hidden_scored"],
             )
             console.print(f"[{'green' if status == 'success' else 'yellow'}]{status}[/]")
             return {
@@ -412,6 +501,26 @@ def executor_node(state: AgenticState):
         return {**outcome, "execution_status": "sandbox_error", "execution_logs": str(exc)}
 
 
+def executor_node(state: AgenticState):
+    outcome = _execute(state)
+    compiled = outcome.pop("compiled")
+    index = state["iteration_count"]
+    samples = outcome["samples_passed"]
+    # The sanitizer only runs once every public test passes, so it separates otherwise equal attempts.
+    rank = (compiled, samples, outcome["public_passed"] - samples, outcome["sanitizer"] != "failed")
+    record = {
+        "index": index,
+        "status": outcome["execution_status"],
+        "samples_passed": samples,
+        "public_passed": outcome["public_passed"],
+        "public_total": outcome["public_total"],
+    }
+    update = {**outcome, "attempts": [*state.get("attempts", []), record]}
+    if not state.get("best_attempt") or rank > tuple(state["best_rank"]):
+        update.update(best_code=state["current_code"], best_rank=rank, best_outcome=outcome, best_attempt=index)
+    return update
+
+
 def critic_node(state: AgenticState):
     console.print("\n[bold]CRITIC[/bold]  public failure log only")
     prompt = build_critic_prompt(
@@ -420,6 +529,8 @@ def critic_node(state: AgenticState):
         state.get("execution_logs") or "",
     )
     text, err = complete(prompt, 0.2)
-    feedback = (text or err or "The critic returned an empty response.").strip()[:4000]
+    if err and err.kind == "provider":
+        return _provider_error("Critic", err)
+    feedback = (text or "No critic feedback was available. Use the failure report.").strip()[:4000]
     console.print(Panel(Markdown(feedback), title="Critic", border_style="red"))
     return {"critic_feedback": feedback}

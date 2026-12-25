@@ -1,6 +1,8 @@
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 from grading import headline
 
@@ -11,10 +13,11 @@ def save_trace(state: dict) -> Path:
     directory = ROOT / "runs"
     directory.mkdir(exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    path = directory / f"{stamp}.json"
+    path = directory / f"{stamp}-{uuid4().hex}.json"
     payload = {
         "headline": headline(state),
         "saved_at": stamp,
+        "model": os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
         "problem_description": state.get("problem_description"),
         "io_contract": state.get("io_contract"),
         "execution_status": state.get("execution_status"),
@@ -27,6 +30,11 @@ def save_trace(state: dict) -> Path:
         "hidden_scored": state.get("hidden_scored"),
         "sanitizer": state.get("sanitizer"),
         "iteration_count": state.get("iteration_count"),
+        "attempts": state.get("attempts"),
+        "best_attempt": state.get("best_attempt"),
+        "stop_reason": state.get("stop_reason"),
+        "samples": state.get("samples"),
+        "oracle_report": state.get("oracle_report"),
         "public_tests": state.get("public_tests"),
         "hidden_tests": state.get("hidden_tests"),
         "unverifiable": state.get("unverifiable"),

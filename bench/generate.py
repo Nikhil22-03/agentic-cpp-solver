@@ -8,7 +8,18 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 from pathlib import Path
 
-from bench.common import ARMS, SEED, finished_record, problems
+from bench.common import ARMS, ROOT, SEED, SPLITS, V1, finished_record, problems
+
+
+V1_COMMIT = "99768ef"
+
+
+def check_v1():
+    """Arms A, B and C must be exactly the code version 1 was measured with."""
+    paths = ["*.py", "bench/*.py", "Dockerfile", ":!bench/analyze.py"]
+    diff = subprocess.run(["git", "-C", str(V1), "diff", "--quiet", V1_COMMIT, "--", *paths])
+    if diff.returncode:
+        raise SystemExit(f"{V1} differs from {V1_COMMIT}")
 
 
 def plan(rows, arms, out):
@@ -38,6 +49,7 @@ def launch(out, arm, problem_id):
         proc = subprocess.run(
             [sys.executable, "-X", "utf8", "-m", "bench.run_one", "--arm", arm,
              "--id", problem_id, "--out", str(out)],
+            cwd=ROOT.parent if arm == "D" else V1,
             stdout=handle, stderr=subprocess.STDOUT,
         )
     return proc.returncode, log, time.monotonic()
@@ -98,15 +110,16 @@ def generate(out, rows, arms, workers):
 
 def main():
     parser = argparse.ArgumentParser(description="Generate benchmark records")
-    parser.add_argument("--split", required=True, choices=("pilot", "final"))
-    parser.add_argument("--arms", default="A,B,C")
+    parser.add_argument("--split", required=True, choices=SPLITS)
+    parser.add_argument("--arms", default="A,B,C,D")
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     arms = args.arms.split(",")
     if any(arm not in ARMS for arm in arms) or len(arms) != len(set(arms)) or args.workers < 1:
-        parser.error("--arms must list distinct members of A,B,C and --workers must be positive")
-    out = args.out or Path("bench/raw") / args.split
+        parser.error("--arms must list distinct members of A,B,C,D and --workers must be positive")
+    out = (args.out or ROOT / "raw" / args.split).resolve()
+    check_v1()
     return 0 if generate(out, problems(args.split), arms, args.workers) else 1
 
 

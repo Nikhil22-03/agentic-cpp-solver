@@ -5,9 +5,13 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 ROOT = Path(__file__).resolve().parent
+# Version 2 reuses version 1's downloaded dataset and runs version 1's arms from its folder.
+V1 = Path(os.environ.get("BENCH_V1_DIR", ROOT.parents[1] / "agentic-cpp-solver")).resolve()
+DATA = V1 / "bench" / "data"
 MODEL = "openai/gpt-oss-20b"
 SEED = 20261224
-ARMS = ("A", "B", "C")
+ARMS = ("A", "B", "C", "D")
+SPLITS = ("pilot", "final", "holdout")
 DIFFICULTIES = ("easy", "medium", "hard")
 FINISHED = {"program", "no_program", "no_tests"}
 
@@ -39,8 +43,8 @@ def digest(text):
 
 
 def problems(split):
-    if split not in {"pilot", "final"}:
-        raise ValueError(f"Invalid split {split!r}; use a pilot or final directory or pass --split.")
+    if split not in SPLITS:
+        raise ValueError(f"Invalid split {split!r}; name the directory after a split or pass --split.")
     return [row for row in read_json(ROOT / "problems.json")["problems"] if row["split"] == split]
 
 

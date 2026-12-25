@@ -13,17 +13,27 @@ import uuid
 from pathlib import Path
 
 DEFAULT_IMAGE = "agentic-cpp-sandbox"
+OUTPUT_LIMIT = 1_000_000
 
-CASE_RUNNER = r'''
+CASE_RUNNER = f"OUTPUT_LIMIT = {OUTPUT_LIMIT}\n" + r'''
 import json
 import os
 import signal
 import subprocess
 import sys
+import tempfile
+
+FILE_LIMIT = 64 * 1024 * 1024
+
+
+def limit_files():
+    """Stop a program that prints forever before it fills the disk."""
+    import resource
+    resource.setrlimit(resource.RLIMIT_FSIZE, (FILE_LIMIT, FILE_LIMIT))
 
 
 def main():
-    binary, inputs_path, limit, output_path = sys.argv[1:]
+    binary, inputs_path, limit, output_path, memory = sys.argv[1:]
     with open(inputs_path, encoding="utf-8") as handle:
         cases = json.load(handle)
     if not os.path.exists(binary):
@@ -33,31 +43,40 @@ def main():
     seconds = float(limit)
     rows = []
     for case in cases:
-        proc = subprocess.Popen(
-            [binary],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            errors="replace",
-            start_new_session=True,
-        )
-        try:
-            stdout, stderr = proc.communicate(case, timeout=seconds)
-        except subprocess.TimeoutExpired:
-            _kill(proc)
-            rows.append({"status": "timeout", "stdout": "", "stderr": "Timed out."})
-            continue
-        stderr = stderr or ""
-        if proc.returncode == 137:
-            stderr = "Killed: memory limit exceeded.\n" + stderr
+        with tempfile.TemporaryFile(mode="w+", dir="/tmp", encoding="utf-8", errors="replace", newline="") as out, \
+             tempfile.TemporaryFile(mode="w+", dir="/tmp", encoding="utf-8", errors="replace") as err:
+            proc = subprocess.Popen(
+                [binary], stdin=subprocess.PIPE, stdout=out, stderr=err,
+                text=True, encoding="utf-8", errors="replace", start_new_session=True,
+                preexec_fn=limit_files,
+            )
+            timed_out = False
+            try:
+                proc.communicate(case, timeout=seconds)
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                _kill(proc)
+            out.seek(0)
+            stdout = out.read(OUTPUT_LIMIT + 1)
+            err.seek(0)
+            stderr = err.read(4000)
+        killed = not timed_out and proc.returncode in {-9, 137}
+        if killed:
+            stderr = f"Killed: probably out of memory (limit {memory})\n" + stderr
             status = "runtime_error"
+        elif len(stdout) > OUTPUT_LIMIT:
+            status = "output_limit"
+            stdout = ""
+            stderr = f"Stdout exceeded the {OUTPUT_LIMIT:,}-character limit.\n" + stderr
+        elif timed_out:
+            status = "timeout"
+            stderr = "Timed out.\n" + stderr
         elif proc.returncode == 0:
             status = "success"
         else:
             stderr = stderr or f"exit {proc.returncode}"
             status = "runtime_error"
-        rows.append({"status": status, "stdout": (stdout or "")[:4000], "stderr": stderr[:4000]})
+        rows.append({"status": status, "stdout": stdout, "stderr": stderr[:4000], "killed": killed})
     _dump(output_path, rows)
 
 
@@ -84,9 +103,10 @@ if __name__ == "__main__":
     main()
 '''
 
-ORACLE_RUNNER = r'''
+ORACLE_RUNNER = f"OUTPUT_LIMIT = {OUTPUT_LIMIT}\n" + r'''
 import importlib.util
 import json
+import os
 import signal
 import sys
 
@@ -103,6 +123,9 @@ def main():
     module_path, inputs_path, output_path = sys.argv[1:]
     with open(inputs_path, encoding="utf-8") as handle:
         cases = json.load(handle)
+    with open(os.devnull, "wb") as sink:
+        os.dup2(sink.fileno(), 1)
+        os.dup2(sink.fileno(), 2)
     signal.signal(signal.SIGALRM, _alarm)
     try:
         spec = importlib.util.spec_from_file_location("oracle_mod", module_path)
@@ -119,11 +142,15 @@ def main():
     for case in cases:
         signal.alarm(3)
         try:
-            rows.append({"ok": True, "output": str(fn(case))[:4000]})
+            output = str(fn(case))
+            if len(output) > OUTPUT_LIMIT:
+                rows.append({"ok": False, "error": f"Oracle output exceeded the {OUTPUT_LIMIT:,}-character limit."})
+            else:
+                rows.append({"ok": True, "output": output})
         except CaseTimeout:
             rows.append({"ok": False, "error": "case timed out"})
         except Exception as exc:
-            rows.append({"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            rows.append({"ok": False, "error": f"{type(exc).__name__}: {exc}"[:4000]})
         finally:
             signal.alarm(0)
     _dump(output_path, rows)
@@ -219,11 +246,15 @@ def _invoke(workdir: str, command: list[str], timeout: float, memory: str, names
     except FileNotFoundError as exc:
         raise SandboxError("Docker is not on PATH. Install Docker Desktop and start it.") from exc
     stdout = (proc.stdout or "")[:8000]
-    stderr = (proc.stderr or "")[:8000]
+    stderr = (proc.stderr or "")[:4000]
     if proc.returncode != 0:
         problem = _environment_error(stderr + "\n" + stdout)
         if problem:
             raise SandboxError(problem)
+        if proc.returncode == 125:  # Docker itself failed, so the program never ran.
+            raise SandboxError(f"Docker could not start the container: {stderr[:500]}")
+    if proc.returncode in {-9, 137}:
+        stderr = (f"Killed: probably out of memory (limit {memory})\n" + stderr)[:4000]
     return {
         "ok": proc.returncode == 0,
         "status": "success" if proc.returncode == 0 else "error",
@@ -281,9 +312,10 @@ class Sandbox:
             return {"ok": False, "status": "timeout", "log": "Compiler timed out. The container was killed."}
         if result["returncode"] != 0:
             log = result["stderr"] or result["stdout"] or "Compilation failed."
-            if result["returncode"] == 137:
-                log = "Compiler was killed (memory limit).\n" + log
-            return {"ok": False, "status": "compilation_error", "log": log[:8000]}
+            return {
+                "ok": False, "status": "compilation_error", "log": log[:8000],
+                "killed": result["returncode"] in {-9, 137},
+            }
         return {"ok": True, "status": "success", "log": ""}
 
     def run_all(self, inputs: list[str], binary: str = "./solution", per_test_timeout: float = 3, memory: str = "256m", extra_env=None) -> list[dict]:
@@ -291,9 +323,10 @@ class Sandbox:
         if count == 0:
             return []
         _write(self.workdir, "inputs.json", json.dumps(inputs))
+        (Path(self.workdir) / "case_out.json").unlink(missing_ok=True)
         result = _invoke(
             self.workdir,
-            ["python3", "run_cases.py", binary, "inputs.json", str(per_test_timeout), "case_out.json"],
+            ["python3", "run_cases.py", binary, "inputs.json", str(per_test_timeout), "case_out.json", memory],
             timeout=per_test_timeout * count + 20,
             memory=memory,
             names=self._names,
@@ -323,6 +356,7 @@ def _read_case_rows(workdir: str, count: int, result: dict) -> list[dict]:
                             "status": item.get("status") or "runtime_error",
                             "stdout": str(item.get("stdout") or ""),
                             "stderr": str(item.get("stderr") or ""),
+                            "killed": bool(item.get("killed")),
                         }
                     )
             return rows

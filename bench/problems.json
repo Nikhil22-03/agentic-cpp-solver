@@ -29,6 +29,33 @@
       "title": "Balls and Bag Query"
     },
     {
+      "date": "2024-08-10",
+      "difficulty": "medium",
+      "id": "abc366_d",
+      "num_tests": 20,
+      "split": "holdout",
+      "tests_sha256": "a43f6544db722ace1db6d7ab200b599952076d496ff4d4cbcf53e2834013474d",
+      "title": "Cuboid Sum Query"
+    },
+    {
+      "date": "2024-08-10",
+      "difficulty": "hard",
+      "id": "abc366_e",
+      "num_tests": 21,
+      "split": "holdout",
+      "tests_sha256": "c71f16b2fd5700453c56537ff2dc36339098d506a8a4edb77e3d3fd4bfdbe98a",
+      "title": "Manhattan Multifocal Ellipse"
+    },
+    {
+      "date": "2024-08-10",
+      "difficulty": "hard",
+      "id": "abc366_f",
+      "num_tests": 27,
+      "split": "holdout",
+      "tests_sha256": "c8237e4e56bf24e9e019b52450c30e903cbfe6806a671ad891631f5141c41b8f",
+      "title": "Maximum Composition"
+    },
+    {
       "date": "2024-08-17",
       "difficulty": "easy",
       "id": "abc367_a",
@@ -57,12 +84,30 @@
     },
     {
       "date": "2024-08-17",
+      "difficulty": "medium",
+      "id": "abc367_d",
+      "num_tests": 28,
+      "split": "holdout",
+      "tests_sha256": "1a00eb463134d8e18861886181a01cc4dbc9ac0270fa4b49da65e713fade7e56",
+      "title": "Pedometer"
+    },
+    {
+      "date": "2024-08-17",
       "difficulty": "hard",
       "id": "abc367_e",
       "num_tests": 28,
       "split": "final",
       "tests_sha256": "034d4b6e208803fc9c5c17556881add9aa727fb3c0e60ba73833487b4729c499",
       "title": "Permute K times"
+    },
+    {
+      "date": "2024-08-17",
+      "difficulty": "hard",
+      "id": "abc367_f",
+      "num_tests": 27,
+      "split": "holdout",
+      "tests_sha256": "8c0b4ca0db4324e1f3eea286ad82a339a952b193de2ad7a15b4d46dab37b60ea",
+      "title": "Rearrange Query"
     },
     {
       "date": "2024-08-17",
@@ -101,6 +146,42 @@
       "title": "Triple Attack"
     },
     {
+      "date": "2024-08-24",
+      "difficulty": "hard",
+      "id": "abc368_d",
+      "num_tests": 28,
+      "split": "holdout",
+      "tests_sha256": "8a4e14c32f4f72a4af435eeff02c826da0b164ced3b6a6d7583050ce861f5ba5",
+      "title": "Minimum Steiner Tree"
+    },
+    {
+      "date": "2024-08-24",
+      "difficulty": "hard",
+      "id": "abc368_e",
+      "num_tests": 21,
+      "split": "holdout",
+      "tests_sha256": "ae75ee569d4900ecab8cd363357ab2c81c567766ac603ed7466a5d3eac4f70bd",
+      "title": "Train Delay"
+    },
+    {
+      "date": "2024-08-24",
+      "difficulty": "hard",
+      "id": "abc368_f",
+      "num_tests": 20,
+      "split": "holdout",
+      "tests_sha256": "916d8f2b85eb942945f33b6b76a1f9363852ba797b5734e7730c44913485b2ec",
+      "title": "Dividing Game"
+    },
+    {
+      "date": "2024-08-24",
+      "difficulty": "hard",
+      "id": "abc368_g",
+      "num_tests": 27,
+      "split": "holdout",
+      "tests_sha256": "8507e6a4db846081f28fa5e115055517dd131dd591b58c1d027a9eabf324ebdc",
+      "title": "Add and Multiply Queries"
+    },
+    {
       "date": "2024-08-31",
       "difficulty": "easy",
       "id": "abc369_a",
@@ -137,6 +218,24 @@
       "title": "Bonus EXP"
     },
     {
+      "date": "2024-08-31",
+      "difficulty": "hard",
+      "id": "abc369_e",
+      "num_tests": 28,
+      "split": "holdout",
+      "tests_sha256": "77f4a82b4a815d76faa64a2f4c22bee71b221f9567f11d55423ed6f8a54d4b6f",
+      "title": "Sightseeing Tour"
+    },
+    {
+      "date": "2024-08-31",
+      "difficulty": "hard",
+      "id": "abc369_g",
+      "num_tests": 27,
+      "split": "holdout",
+      "tests_sha256": "84f6bdf66e515ca79cd41bccac0817419cd6f91aeeee8d122c16834d01d4f5b2",
+      "title": "As far as possible"
+    },
+    {
       "date": "2024-09-07",
       "difficulty": "easy",
       "id": "abc370_a",
@@ -146,6 +245,51 @@
       "title": "Raise Both Hands"
     },
     {
+      "date": "2024-09-07",
+      "difficulty": "easy",
+      "id": "abc370_b",
+      "num_tests": 16,
+      "split": "holdout",
+      "tests_sha256": "db69b560bb178159bf7af7101116d64001b8e09186ff64f8fb79670b747e5bba",
+      "title": "Binary Alchemy"
+    },
+    {
+      "date": "2024-09-07",
+      "difficulty": "medium",
+      "id": "abc370_d",
+      "num_tests": 21,
+      "split": "holdout",
+      "tests_sha256": "e3045a28435f2c5cd3f21ac8a1b64e55f1af3f79093e8c0e5be90038b8a039b5",
+      "title": "Cross Explosion"
+    },
+    {
+      "date": "2024-09-07",
+      "difficulty": "hard",
+      "id": "abc370_e",
+      "num_tests": 28,
+      "split": "holdout",
+      "tests_sha256": "645bcef66562d86a489030d33124c6a4cbb307f88fc07be1fe811888eec5c058",
+      "title": "Avoid K Partition"
+    },
+    {
+      "date": "2024-09-07",
+      "difficulty": "hard",
+      "id": "abc370_f",
+      "num_tests": 28,
+      "split": "holdout",
+      "tests_sha256": "e3fcc7802e39e12974485897a85d5a04d2374445f1de7b6a6dc9da68638fc45c",
+      "title": "Cake Division"
+    },
+    {
+      "date": "2024-09-07",
+      "difficulty": "hard",
+      "id": "abc370_g",
+      "num_tests": 29,
+      "split": "holdout",
+      "tests_sha256": "9fb44a365ee3985acb877c6ae4519c902bcff63bdfbe91b5b0c026aa5b0b0aa6",
+      "title": "Divisible by 3"
+    },
+    {
       "date": "2024-09-14",
       "difficulty": "easy",
       "id": "abc371_a",
@@ -153,6 +297,15 @@
       "split": "final",
       "tests_sha256": "fe21b6ee6a6810e9f320d9c8d0d6f9c0b910d4373c3f1ea9797c9f097f1eadf2",
       "title": "Jiro"
+    },
+    {
+      "date": "2024-09-14",
+      "difficulty": "easy",
+      "id": "abc371_b",
+      "num_tests": 16,
+      "split": "holdout",
+      "tests_sha256": "786da4941573d62f9b0319a6221047496cac66eb4d566ff42f447d67d3da6347",
+      "title": "Taro"
     },
     {
       "date": "2024-09-14",
@@ -180,6 +333,15 @@
       "split": "final",
       "tests_sha256": "d41e98ee9ad1477b5545780fa760bebe3e973830570a781972de90e04d2f9020",
       "title": "I Hate Sigma Problems"
+    },
+    {
+      "date": "2024-09-14",
+      "difficulty": "hard",
+      "id": "abc371_f",
+      "num_tests": 28,
+      "split": "holdout",
+      "tests_sha256": "bb6b70ca6868e6787ca5e38b44be351473425d367593fea2da1c8d719b81cd94",
+      "title": "Takahashi in Narrow Road"
     },
     {
       "date": "2024-09-14",
@@ -236,6 +398,15 @@
       "title": "Teleporting Takahashi 2"
     },
     {
+      "date": "2024-09-21",
+      "difficulty": "hard",
+      "id": "abc372_g",
+      "num_tests": 27,
+      "split": "holdout",
+      "tests_sha256": "43501f1ccc05b1fe5f1166004dc2a31ce8d39179ae81b4484391ed56b1eb347d",
+      "title": "Ax + By < C"
+    },
+    {
       "date": "2024-09-28",
       "difficulty": "easy",
       "id": "abc373_a",
@@ -252,6 +423,42 @@
       "split": "final",
       "tests_sha256": "1bc8a7c1cfdc772c5c88d24106dc5dc6ffa4197e5350f6e09b1d9b424c78d204",
       "title": "1D Keyboard"
+    },
+    {
+      "date": "2024-09-28",
+      "difficulty": "medium",
+      "id": "abc373_c",
+      "num_tests": 20,
+      "split": "holdout",
+      "tests_sha256": "d9e5f8d84a32cc103d889f34b482f2ded6baed990f84ff745ceae53a23c7265e",
+      "title": "Max Ai+Bj"
+    },
+    {
+      "date": "2024-09-28",
+      "difficulty": "hard",
+      "id": "abc373_e",
+      "num_tests": 27,
+      "split": "holdout",
+      "tests_sha256": "c204c0ba56ba81b7c5777c82e7eed8fb65ba2aa3575c5a02a0dd6a9119352c59",
+      "title": "How to Win the Election"
+    },
+    {
+      "date": "2024-09-28",
+      "difficulty": "hard",
+      "id": "abc373_f",
+      "num_tests": 28,
+      "split": "holdout",
+      "tests_sha256": "a4c71be1683ec9c7160144c17e20c4db7e84ee6141fd0a1a0c47143b7a2f81ed",
+      "title": "Knapsack with Diminishing Values"
+    },
+    {
+      "date": "2024-10-05",
+      "difficulty": "easy",
+      "id": "abc374_a",
+      "num_tests": 19,
+      "split": "holdout",
+      "tests_sha256": "af5af53b5d719b861f331c92f98aaf93ac42a103a4e02b7445f6e9472c8f1d00",
+      "title": "Takahashi san 2"
     },
     {
       "date": "2024-10-05",
@@ -281,6 +488,33 @@
       "title": "Laser Marking"
     },
     {
+      "date": "2024-10-05",
+      "difficulty": "hard",
+      "id": "abc374_e",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "b8426bbc6a4ab562dbec15f101d5a9ac5b245cd9ec2e34fca6cb268381549c4d",
+      "title": "Sensor Optimization Dilemma 2"
+    },
+    {
+      "date": "2024-10-05",
+      "difficulty": "hard",
+      "id": "abc374_f",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "b114b1ee3f0e6b7f92175a8641911d9c67b34917a3ca68d633eca670859e151b",
+      "title": "Shipping"
+    },
+    {
+      "date": "2024-10-05",
+      "difficulty": "hard",
+      "id": "abc374_g",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "4b1920917055043856690b11905227f02f1e1515073bee47093d5dc7cfe4a674",
+      "title": "Only One Product Name"
+    },
+    {
       "date": "2024-10-12",
       "difficulty": "easy",
       "id": "abc375_a",
@@ -288,6 +522,15 @@
       "split": "final",
       "tests_sha256": "81d9de02fcf31b9f68405cc4a4611d29ee852a3c8fb2253f91e1fb4da80cf748",
       "title": "Seats"
+    },
+    {
+      "date": "2024-10-12",
+      "difficulty": "easy",
+      "id": "abc375_b",
+      "num_tests": 14,
+      "split": "holdout",
+      "tests_sha256": "50790990703ef7d67cb30779c18c0f1667e452558d6570c89363507c8f865956",
+      "title": "Traveling Takahashi Problem"
     },
     {
       "date": "2024-10-12",
@@ -306,6 +549,24 @@
       "split": "final",
       "tests_sha256": "c3553ee15821a47b2d2f38a1ded49c363fa30f85946d0cae697f080c1021bb58",
       "title": "ABA"
+    },
+    {
+      "date": "2024-10-12",
+      "difficulty": "hard",
+      "id": "abc375_e",
+      "num_tests": 52,
+      "split": "holdout",
+      "tests_sha256": "2da2929d502dd2c87c0954d3ea06e66dd6fede255b4cd14341129470b12fd57f",
+      "title": "3 Team Division"
+    },
+    {
+      "date": "2024-10-12",
+      "difficulty": "hard",
+      "id": "abc375_f",
+      "num_tests": 29,
+      "split": "holdout",
+      "tests_sha256": "c8ee221ef7839645680b27dd928f6e60b374921fd3e6c3cd653b87928c11b835",
+      "title": "Road Blocked"
     },
     {
       "date": "2024-10-12",
@@ -336,12 +597,48 @@
     },
     {
       "date": "2024-10-19",
+      "difficulty": "medium",
+      "id": "abc376_c",
+      "num_tests": 30,
+      "split": "holdout",
+      "tests_sha256": "8c83937da87fab4cb5802af0b38d7e4fd02df058cc2d179ae2d2a471213abd15",
+      "title": "Prepare Another Box"
+    },
+    {
+      "date": "2024-10-19",
+      "difficulty": "medium",
+      "id": "abc376_d",
+      "num_tests": 39,
+      "split": "holdout",
+      "tests_sha256": "5078498482024c5c3741a08d8d375e070fdd79359d40b8f63405dc6aaf409e75",
+      "title": "Cycle"
+    },
+    {
+      "date": "2024-10-19",
+      "difficulty": "hard",
+      "id": "abc376_e",
+      "num_tests": 38,
+      "split": "holdout",
+      "tests_sha256": "a5b967c6cf57aee82aa1b7f0b6ba55218d3ebfa7c0fab5a8db2894e3ab50c25f",
+      "title": "Max × Sum"
+    },
+    {
+      "date": "2024-10-19",
       "difficulty": "hard",
       "id": "abc376_f",
       "num_tests": 37,
       "split": "final",
       "tests_sha256": "f139ace5e7b21dd3da704a82de6822c07fdcd0a7ac82e5d34083c28747c693dd",
       "title": "Hands on Ring (Hard)"
+    },
+    {
+      "date": "2024-10-19",
+      "difficulty": "hard",
+      "id": "abc376_g",
+      "num_tests": 39,
+      "split": "holdout",
+      "tests_sha256": "d70beeaa11ca7de32398d80b4e1fa8fda02fb53fb915b56ab334ecc513f07702",
+      "title": "Treasure Hunting"
     },
     {
       "date": "2024-10-26",
@@ -351,6 +648,15 @@
       "split": "final",
       "tests_sha256": "70a34ca01e99492af87cb143d4ba89b64b3d6cddfa0fd1155ace5db85ef70a68",
       "title": "Rearranging ABC"
+    },
+    {
+      "date": "2024-10-26",
+      "difficulty": "easy",
+      "id": "abc377_b",
+      "num_tests": 17,
+      "split": "holdout",
+      "tests_sha256": "85d59477b0d08d8551d0916d8c67fe04af160aee6db3142111a357f372cc0731",
+      "title": "Avoid Rook Attack"
     },
     {
       "date": "2024-10-26",
@@ -373,11 +679,83 @@
     {
       "date": "2024-10-26",
       "difficulty": "hard",
+      "id": "abc377_e",
+      "num_tests": 50,
+      "split": "holdout",
+      "tests_sha256": "4d60f0112b16d00c26a95f2f1af0461483c3c84ef82d36789ece48324ef7f039",
+      "title": "Permute K times 2"
+    },
+    {
+      "date": "2024-10-26",
+      "difficulty": "hard",
       "id": "abc377_f",
       "num_tests": 43,
       "split": "final",
       "tests_sha256": "fd6666cee3b554144796c64cfb7b7d2d94f8f29f29f5c14b7051bc7a05c9aea2",
       "title": "Avoid Queen Attack"
+    },
+    {
+      "date": "2024-10-26",
+      "difficulty": "hard",
+      "id": "abc377_g",
+      "num_tests": 40,
+      "split": "holdout",
+      "tests_sha256": "6548165833859d5bb91bf9b62f37b1b1a37adddec14437aaef15f49a32ea8353",
+      "title": "Edit to Match"
+    },
+    {
+      "date": "2024-11-02",
+      "difficulty": "easy",
+      "id": "abc378_a",
+      "num_tests": 31,
+      "split": "holdout",
+      "tests_sha256": "89165eda2792188377de5a8fa61e44a5b0e63f9e196ddaf0552377ab7a211e56",
+      "title": "Pairing"
+    },
+    {
+      "date": "2024-11-02",
+      "difficulty": "easy",
+      "id": "abc378_b",
+      "num_tests": 41,
+      "split": "holdout",
+      "tests_sha256": "a755c9a23e0d8e5a9bf64655729d1b8d87ce11205c53c47449e0458728eba4f9",
+      "title": "Garbage Collection"
+    },
+    {
+      "date": "2024-11-02",
+      "difficulty": "medium",
+      "id": "abc378_c",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "0612e82b27f15ca882259bfb762aac8052dd45d77e592df2294cc4c67abe6748",
+      "title": "Repeating"
+    },
+    {
+      "date": "2024-11-02",
+      "difficulty": "hard",
+      "id": "abc378_d",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "d3cc417c18a9bd8a09e98f75683cb8dece332e8b0637f071e78b84aae6b68e40",
+      "title": "Count Simple Paths"
+    },
+    {
+      "date": "2024-11-02",
+      "difficulty": "hard",
+      "id": "abc378_e",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "4a947a235f0a79a93166120faef73ce57cdd28c0a6f4b017b02af2be021cb6fa",
+      "title": "Mod Sigma Problem"
+    },
+    {
+      "date": "2024-11-02",
+      "difficulty": "hard",
+      "id": "abc378_f",
+      "num_tests": 41,
+      "split": "holdout",
+      "tests_sha256": "971319d582b469fabe0ecbb5b54721adc0a7a49ba566f62953f7f529c0d118c9",
+      "title": "Add One Edge 2"
     },
     {
       "date": "2024-11-02",
@@ -425,6 +803,33 @@
       "title": "Home Garden"
     },
     {
+      "date": "2024-11-09",
+      "difficulty": "hard",
+      "id": "abc379_e",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "f27d261308fe4a1ed0d83211a267dbbc35e3ba6dfec5fc5c769c21f5bcad9386",
+      "title": "Sum of All Substrings"
+    },
+    {
+      "date": "2024-11-09",
+      "difficulty": "hard",
+      "id": "abc379_f",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "bfd2c612ffd9997133a41c35864492195725abc70b390a17b09cfeb2e1d2b477",
+      "title": "Buildings 2"
+    },
+    {
+      "date": "2024-11-09",
+      "difficulty": "hard",
+      "id": "abc379_g",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "756632cc5d2233609374b47c3cfce7775f5b91987c701ea8de79577c74bce1ec",
+      "title": "Count Grid 3"
+    },
+    {
       "date": "2024-11-16",
       "difficulty": "easy",
       "id": "abc380_a",
@@ -470,6 +875,24 @@
       "title": "1D Bucket Tool"
     },
     {
+      "date": "2024-11-16",
+      "difficulty": "hard",
+      "id": "abc380_f",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "018e3631a51f79e278c17c07ed743c9bdea6d5d93698df090318fcdcfcec3fd1",
+      "title": "Exchange Game"
+    },
+    {
+      "date": "2024-11-16",
+      "difficulty": "hard",
+      "id": "abc380_g",
+      "num_tests": 37,
+      "split": "holdout",
+      "tests_sha256": "02309f607e0c7080d4ef2193c1cec1b8e2baaf7a86106ed771aec58979f37f2e",
+      "title": "Another Shuffle Window"
+    },
+    {
       "date": "2024-11-22",
       "difficulty": "easy",
       "id": "abc381_a",
@@ -506,6 +929,15 @@
       "title": "1122 Substring"
     },
     {
+      "date": "2024-11-22",
+      "difficulty": "hard",
+      "id": "abc381_e",
+      "num_tests": 41,
+      "split": "holdout",
+      "tests_sha256": "2d888367f186625d8bfdbf320e3cc57ecea11f74d37c3cc1117393bccd39634b",
+      "title": "11/22 Subsequence"
+    },
+    {
       "date": "2024-11-30",
       "difficulty": "easy",
       "id": "abc382_a",
@@ -531,6 +963,15 @@
       "split": "final",
       "tests_sha256": "ac3846d092ad18fca3d5cc9e164c63f540b02db9f28403e0461d2a97ddcb2dd8",
       "title": "Kaiten Sushi"
+    },
+    {
+      "date": "2024-11-30",
+      "difficulty": "hard",
+      "id": "abc382_d",
+      "num_tests": 33,
+      "split": "holdout",
+      "tests_sha256": "4216d143516c3dc7bc20b7a6f899d499e0fe1511c706b3282e283ab9a1fb81a7",
+      "title": "Keep Distance"
     },
     {
       "date": "2024-11-30",
@@ -587,6 +1028,15 @@
       "title": "9 Divisors"
     },
     {
+      "date": "2024-12-07",
+      "difficulty": "hard",
+      "id": "abc383_e",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "5a2ff1c461ec8c06419accd20eb6ebcbd1d1c45413d6db25c130a1b40858cea2",
+      "title": "Sum of Max Matching"
+    },
+    {
       "date": "2024-12-14",
       "difficulty": "easy",
       "id": "abc384_a",
@@ -594,6 +1044,15 @@
       "split": "final",
       "tests_sha256": "02d490aa73adb0c40dc488cb4766ce6a5fde13a2a2a15597da3482b1e5c76856",
       "title": "aaaadaa"
+    },
+    {
+      "date": "2024-12-14",
+      "difficulty": "easy",
+      "id": "abc384_b",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "25151a1d15b46e5f47b1fa6f540f44e56a064445b66c7c229cd137405920078f",
+      "title": "ARC Division"
     },
     {
       "date": "2024-12-14",
@@ -616,11 +1075,29 @@
     {
       "date": "2024-12-14",
       "difficulty": "hard",
+      "id": "abc384_e",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "c957cbc8652b4837bfb9bde7c310311af3d8075ba66bdc162c19a8e2b49655ac",
+      "title": "Takahashi is Slime 2"
+    },
+    {
+      "date": "2024-12-14",
+      "difficulty": "hard",
       "id": "abc384_f",
       "num_tests": 43,
       "split": "final",
       "tests_sha256": "a212376e904cb8ddde3fe78ee830341473758d97650abaf91f1c619f7f188a30",
       "title": "Double Sum 2"
+    },
+    {
+      "date": "2024-12-14",
+      "difficulty": "hard",
+      "id": "abc384_g",
+      "num_tests": 32,
+      "split": "holdout",
+      "tests_sha256": "df7d3f9633882adabb72bf26cec36dbb73fbe55c4776c30658e3dc5d0b93c11c",
+      "title": "Abs Sum"
     },
     {
       "date": "2024-12-21",
@@ -652,6 +1129,15 @@
     {
       "date": "2024-12-21",
       "difficulty": "hard",
+      "id": "abc385_d",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "eb5592e3bc53354a50107653b31d14792fa3b06e953f2c83e4bcdc4009f04183",
+      "title": "Santa Claus 2"
+    },
+    {
+      "date": "2024-12-21",
+      "difficulty": "hard",
       "id": "abc385_e",
       "num_tests": 43,
       "split": "final",
@@ -666,6 +1152,15 @@
       "split": "final",
       "tests_sha256": "288d09a836222425c73c6c7233545ee757a2cfa1d9f12dcfe3fe649ec14e1df2",
       "title": "Visible Buildings"
+    },
+    {
+      "date": "2024-12-28",
+      "difficulty": "easy",
+      "id": "abc386_a",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "8eb1831843f5fb59b1d95b087161a3df33fd9565c07634674b8980a48d1fdfa2",
+      "title": "Full House 2"
     },
     {
       "date": "2024-12-28",
@@ -686,6 +1181,33 @@
       "title": "Operate 1"
     },
     {
+      "date": "2024-12-28",
+      "difficulty": "hard",
+      "id": "abc386_d",
+      "num_tests": 41,
+      "split": "holdout",
+      "tests_sha256": "e374020bf2e9b8d8788d9b15891d2563937aa4f6a1da4294e523f83befd2d02c",
+      "title": "Diagonal Separation"
+    },
+    {
+      "date": "2024-12-28",
+      "difficulty": "hard",
+      "id": "abc386_e",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "fdba5fcd0dc783f57f6e34d8339fa03c561d032c33f12204b378acf858af69e5",
+      "title": "Maximize XOR"
+    },
+    {
+      "date": "2024-12-28",
+      "difficulty": "hard",
+      "id": "abc386_f",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "6389247ec0e7835300459f497d4218d86378adb0be99a8c9a6e94b46861a8ee4",
+      "title": "Operate K"
+    },
+    {
       "date": "2025-01-04",
       "difficulty": "easy",
       "id": "abc387_a",
@@ -693,6 +1215,15 @@
       "split": "final",
       "tests_sha256": "d9ee3afbcf1c8fccdbbbb199be84c331e3b27e435f67a2238615b08f8797fe5e",
       "title": "Happy New Year 2025"
+    },
+    {
+      "date": "2025-01-04",
+      "difficulty": "easy",
+      "id": "abc387_b",
+      "num_tests": 26,
+      "split": "holdout",
+      "tests_sha256": "c61f9cfb216eeec0991fc227db67590196e65f39785ab2ee8ac4d8d59db5a8ad",
+      "title": "9x9 Sum"
     },
     {
       "date": "2025-01-04",
@@ -715,6 +1246,15 @@
     {
       "date": "2025-01-11",
       "difficulty": "easy",
+      "id": "abc388_a",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "f49ea5a82cd481e4b9102e3c1cff07fa4a48f61780532468323b417b96775a72",
+      "title": "?UPC"
+    },
+    {
+      "date": "2025-01-11",
+      "difficulty": "easy",
       "id": "abc388_b",
       "num_tests": 42,
       "split": "final",
@@ -732,12 +1272,39 @@
     },
     {
       "date": "2025-01-11",
+      "difficulty": "medium",
+      "id": "abc388_d",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "cd992b978436438b346994105829429827acaeb99ab7ff8ef595b1afc75b9e0e",
+      "title": "Coming of Age Celebration"
+    },
+    {
+      "date": "2025-01-11",
+      "difficulty": "hard",
+      "id": "abc388_e",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "e8fd6d1fa0619a3ebe1e1857b8509d4bcba3af88bbd5d0ad14cae344bb4116bb",
+      "title": "Simultaneous Kagamimochi"
+    },
+    {
+      "date": "2025-01-11",
       "difficulty": "hard",
       "id": "abc388_f",
       "num_tests": 41,
       "split": "final",
       "tests_sha256": "f148545d5d362d1da7ddf2eb95fab4f94569240d1e40ccd67d7be9fc483f7d22",
       "title": "Dangerous Sugoroku"
+    },
+    {
+      "date": "2025-01-11",
+      "difficulty": "hard",
+      "id": "abc388_g",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "1dc617224b2331712a7692dc0c4d8ce569db9122abc90dfc01aa332b1239fbce",
+      "title": "Simultaneous Kagamimochi 2"
     },
     {
       "date": "2025-01-18",
@@ -769,11 +1336,29 @@
     {
       "date": "2025-01-18",
       "difficulty": "hard",
+      "id": "abc389_e",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "c064fa5208551571a718bff2f78fa9ae9db194d1e7d3012ad48042f50f835bd2",
+      "title": "Square Price"
+    },
+    {
+      "date": "2025-01-18",
+      "difficulty": "hard",
       "id": "abc389_f",
       "num_tests": 43,
       "split": "final",
       "tests_sha256": "171d09d8388b04dbd76a094944f229c536697a89b8a4fb492068c20a1cd0c93c",
       "title": "Rated Range"
+    },
+    {
+      "date": "2025-01-18",
+      "difficulty": "hard",
+      "id": "abc389_g",
+      "num_tests": 28,
+      "split": "holdout",
+      "tests_sha256": "224fe541a1a3eec9681d69069d6e780cf7e0f92c4bb1fa32e59cd7a59866747c",
+      "title": "Odd Even Graph"
     },
     {
       "date": "2025-01-25",
@@ -804,6 +1389,15 @@
     },
     {
       "date": "2025-01-25",
+      "difficulty": "medium",
+      "id": "abc390_d",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "7d255fc6a9e82fe543c2cf28d01e448951bc13dc83f1a73d1175d836e8015f6a",
+      "title": "Stone XOR"
+    },
+    {
+      "date": "2025-01-25",
       "difficulty": "hard",
       "id": "abc390_e",
       "num_tests": 41,
@@ -819,6 +1413,15 @@
       "split": "final",
       "tests_sha256": "2276d1c6e6857b70c17cb7a733d874ce52bda5525b9acdaa1463d46a31d0b65d",
       "title": "Double Sum 3"
+    },
+    {
+      "date": "2025-01-25",
+      "difficulty": "hard",
+      "id": "abc390_g",
+      "num_tests": 39,
+      "split": "holdout",
+      "tests_sha256": "f6bac4eb987c36ed993d91e1e20a4621bd8965dad6575311b09c42a37208ef91",
+      "title": "Permutation Concatenation"
     },
     {
       "date": "2025-02-01",
@@ -859,6 +1462,15 @@
     {
       "date": "2025-02-01",
       "difficulty": "hard",
+      "id": "abc391_f",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "7cf88b96053269a6f6225ce6255dee5e8e321290c3cd0a885a5520fea87ab9b2",
+      "title": "K"
+    },
+    {
+      "date": "2025-02-01",
+      "difficulty": "hard",
       "id": "abc391_g",
       "num_tests": 43,
       "split": "final",
@@ -886,6 +1498,15 @@
     {
       "date": "2025-02-08",
       "difficulty": "medium",
+      "id": "abc392_c",
+      "num_tests": 40,
+      "split": "holdout",
+      "tests_sha256": "d49a189e28f5899a65fe810416d0f7abf436959128e1a64b269efadb677845ee",
+      "title": "Bib"
+    },
+    {
+      "date": "2025-02-08",
+      "difficulty": "medium",
       "id": "abc392_d",
       "num_tests": 42,
       "split": "final",
@@ -902,6 +1523,15 @@
       "title": "Insert"
     },
     {
+      "date": "2025-02-08",
+      "difficulty": "hard",
+      "id": "abc392_g",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "9c3df6cd87590a87caa9f66346c6afef6825b4dfcb1a718f6f16aba009aa8d30",
+      "title": "Fine Triplets"
+    },
+    {
       "date": "2025-02-15",
       "difficulty": "easy",
       "id": "abc393_a",
@@ -909,6 +1539,15 @@
       "split": "final",
       "tests_sha256": "53d7f452e5dc483fbd01dece158cdc705ae1ecbe8bc84c514b5e2f4c28662456",
       "title": "Poisonous Oyster"
+    },
+    {
+      "date": "2025-02-15",
+      "difficulty": "easy",
+      "id": "abc393_b",
+      "num_tests": 41,
+      "split": "holdout",
+      "tests_sha256": "6ea83f0dc2b083fde2215bd9790288719fab304ecca53ebe49ea87ad1dacbbaa",
+      "title": "A..B..C"
     },
     {
       "date": "2025-02-15",
@@ -927,6 +1566,15 @@
       "split": "final",
       "tests_sha256": "4d0d10c61ec18c07ecb1d1b55ee1ce66295a9ee69a122de7931b7b4fdad14fe4",
       "title": "GCD of Subset"
+    },
+    {
+      "date": "2025-02-15",
+      "difficulty": "hard",
+      "id": "abc393_f",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "1af41a140d883a02490b47a8afd4ec480f79d42627d07b12559a2a540e9b6865",
+      "title": "Prefix LIS Query"
     },
     {
       "date": "2025-02-22",
@@ -949,11 +1597,47 @@
     {
       "date": "2025-02-22",
       "difficulty": "medium",
+      "id": "abc394_c",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "16c0634fc77442fe7334c7832a25a0a4251ce38aedfc9dcea6a9ca58af6638bc",
+      "title": "Debug"
+    },
+    {
+      "date": "2025-02-22",
+      "difficulty": "medium",
       "id": "abc394_d",
       "num_tests": 42,
       "split": "pilot",
       "tests_sha256": "f6f79268472156731f4cca95a9def4781bb0f2b07c0484b3ea76879f58302f3b",
       "title": "Colorful Bracket Sequence"
+    },
+    {
+      "date": "2025-02-22",
+      "difficulty": "hard",
+      "id": "abc394_e",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "c567674f63f9c5a12489d3125c2200f21698da41f5e67115d078703ad267516f",
+      "title": "Palindromic Shortest Path"
+    },
+    {
+      "date": "2025-02-22",
+      "difficulty": "hard",
+      "id": "abc394_f",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "0db403dc6253c18ab635e0b7687130faeab64b26484d48b96e506889cc73fffa",
+      "title": "Alkane"
+    },
+    {
+      "date": "2025-02-22",
+      "difficulty": "hard",
+      "id": "abc394_g",
+      "num_tests": 41,
+      "split": "holdout",
+      "tests_sha256": "e380cce256726a6faf10a59ecf42a25d3a542e4acca40b3ba0468f10d8b5dfd9",
+      "title": "Dense Buildings"
     },
     {
       "date": "2025-03-01",
@@ -972,6 +1656,15 @@
       "split": "final",
       "tests_sha256": "f3a050691c52140fabe5cafa3ae148e21f24ab91fb82f2ee97607350b46481ce",
       "title": "Make Target"
+    },
+    {
+      "date": "2025-03-01",
+      "difficulty": "medium",
+      "id": "abc395_c",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "1c2d886e94bf4c69fdd820c8de5d7e0d8c242790541333120b5538178b74374e",
+      "title": "Shortest Duplicate Subarray"
     },
     {
       "date": "2025-03-01",
@@ -1030,6 +1723,15 @@
     {
       "date": "2025-03-08",
       "difficulty": "hard",
+      "id": "abc396_f",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "e3b79004ac837c959db68d4423c6f75b91cf4e3365cdfcba6a8ac2bbbaea3ef8",
+      "title": "Rotated Inversions"
+    },
+    {
+      "date": "2025-03-08",
+      "difficulty": "hard",
       "id": "abc396_g",
       "num_tests": 36,
       "split": "final",
@@ -1073,6 +1775,33 @@
       "title": "Path Decomposition of a Tree"
     },
     {
+      "date": "2025-03-15",
+      "difficulty": "hard",
+      "id": "abc397_f",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "21813a5a76c3b55d9285df4f2758df8c8e2ca9383856b52ccc9455f1e69c2f90",
+      "title": "Variety Split Hard"
+    },
+    {
+      "date": "2025-03-15",
+      "difficulty": "hard",
+      "id": "abc397_g",
+      "num_tests": 41,
+      "split": "holdout",
+      "tests_sha256": "c12a0e54f2c1f1f8ad97ff2d2e37e3bbb6202b28411ae90bc4ec228d659889db",
+      "title": "Maximize Distance"
+    },
+    {
+      "date": "2025-03-22",
+      "difficulty": "easy",
+      "id": "abc398_a",
+      "num_tests": 22,
+      "split": "holdout",
+      "tests_sha256": "913985bd989c9f93950a9507168f7ee5e003b5fb0c0e7b78a3cfc57069378044",
+      "title": "Doors in the Center"
+    },
+    {
       "date": "2025-03-22",
       "difficulty": "medium",
       "id": "abc398_b",
@@ -1089,6 +1818,15 @@
       "split": "final",
       "tests_sha256": "854bde6480d024c62bea6c02d745d3cc639b6334ecbe3c14e5fe9020bf0f0ffb",
       "title": "Uniqueness"
+    },
+    {
+      "date": "2025-03-22",
+      "difficulty": "hard",
+      "id": "abc398_d",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "9141a914eab6c813f3f8792229913601f964f1a45242124846af2a64456bc34c",
+      "title": "Bonfire"
     },
     {
       "date": "2025-03-22",
@@ -1136,6 +1874,24 @@
       "title": "Switch Seats"
     },
     {
+      "date": "2025-03-29",
+      "difficulty": "hard",
+      "id": "abc399_e",
+      "num_tests": 41,
+      "split": "holdout",
+      "tests_sha256": "2d35d7592f868505d133c038f4d254019eb1ac3afb7486caf0c0e2dcc6bfade5",
+      "title": "Replace"
+    },
+    {
+      "date": "2025-03-29",
+      "difficulty": "hard",
+      "id": "abc399_f",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "3d14206648ea23d5a3b33d38a589f1821193bfe4a417114294257b631e231726",
+      "title": "Range Power Sum"
+    },
+    {
       "date": "2025-04-05",
       "difficulty": "easy",
       "id": "abc400_a",
@@ -1170,6 +1926,15 @@
       "split": "final",
       "tests_sha256": "b4b1d4b43ab4e074c134b2321c51795a78241eb3c081d0bc0d015249545bcdcf",
       "title": "Takahashi the Wall Breaker"
+    },
+    {
+      "date": "2025-04-05",
+      "difficulty": "hard",
+      "id": "abc400_e",
+      "num_tests": 5,
+      "split": "holdout",
+      "tests_sha256": "6ec18d3379c0cdb155e6edf349a26801e2449480b660aaf3c7efeaa11c0bf969",
+      "title": "Ringo's Favorite Numbers 3"
     },
     {
       "date": "2025-04-05",
@@ -1219,6 +1984,15 @@
     {
       "date": "2024-08-11",
       "difficulty": "hard",
+      "id": "arc182_c",
+      "num_tests": 28,
+      "split": "holdout",
+      "tests_sha256": "8b7c0f6bb9e02056a3d1855afd99cf8159ec03f5ed936595aa872c93e931aa9a",
+      "title": "Sum of Number of Divisors of Product"
+    },
+    {
+      "date": "2024-08-11",
+      "difficulty": "hard",
       "id": "arc182_d",
       "num_tests": 28,
       "split": "final",
@@ -1233,6 +2007,33 @@
       "split": "final",
       "tests_sha256": "ec048cae72549cf40aab6170068efeec0e21b796ea1a574381d5031987ca6683",
       "title": "Sum of Min of Mod of Linear"
+    },
+    {
+      "date": "2024-08-25",
+      "difficulty": "medium",
+      "id": "arc183_a",
+      "num_tests": 29,
+      "split": "holdout",
+      "tests_sha256": "c88a1472ab05d572918b751ca840be335803d7f47e91a64f3cef812a37893744",
+      "title": "Median of Good Sequences"
+    },
+    {
+      "date": "2024-08-25",
+      "difficulty": "hard",
+      "id": "arc183_b",
+      "num_tests": 26,
+      "split": "holdout",
+      "tests_sha256": "b86cc8be3d424080fb3b13549537d4df3b1e9475a773a4a0eb51f5c00b064dd9",
+      "title": "Near Assignment"
+    },
+    {
+      "date": "2024-08-25",
+      "difficulty": "hard",
+      "id": "arc183_c",
+      "num_tests": 22,
+      "split": "holdout",
+      "tests_sha256": "fc9ac03a3813c7a3c29587f012ee80c6b6f2def574b1d2a95ec85ea17e5d0ff0",
+      "title": "Not Argmax"
     },
     {
       "date": "2024-09-22",
@@ -1253,6 +2054,33 @@
       "title": "Erase Balls 2D"
     },
     {
+      "date": "2024-09-22",
+      "difficulty": "hard",
+      "id": "arc184_e",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "d034c083e62071f1c5ce338a343ac8ab68a779cc3a157e1016cf1da2b1dcd679",
+      "title": "Accumulating Many Times"
+    },
+    {
+      "date": "2024-10-13",
+      "difficulty": "hard",
+      "id": "arc185_b",
+      "num_tests": 2,
+      "split": "holdout",
+      "tests_sha256": "f90f9d0b0bae594dc2e89a26736f59a96104692f6d47d92f954f4c3645d02a02",
+      "title": "+1 and"
+    },
+    {
+      "date": "2024-10-13",
+      "difficulty": "hard",
+      "id": "arc185_d",
+      "num_tests": 41,
+      "split": "holdout",
+      "tests_sha256": "ddab58a4befb6b36334f4cfb484ed87b53bee665a63393d132feacb9fd709c6a",
+      "title": "Random Walk on Tree"
+    },
+    {
       "date": "2024-10-13",
       "difficulty": "hard",
       "id": "arc185_e",
@@ -1262,6 +2090,96 @@
       "title": "Adjacent GCD"
     },
     {
+      "date": "2024-10-27",
+      "difficulty": "hard",
+      "id": "arc186_a",
+      "num_tests": 41,
+      "split": "holdout",
+      "tests_sha256": "51933ae25329cc4e7d84aac7967835a04744d6f8fe6707eb583e947f89241614",
+      "title": "Underclued"
+    },
+    {
+      "date": "2024-10-27",
+      "difficulty": "hard",
+      "id": "arc186_b",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "011dbed39749c6dba9941819c76f041d9bcf38964ab22911120d1ca38872295e",
+      "title": "Typical Permutation Descriptor"
+    },
+    {
+      "date": "2024-10-27",
+      "difficulty": "hard",
+      "id": "arc186_c",
+      "num_tests": 2,
+      "split": "holdout",
+      "tests_sha256": "dc8f624e0c5640908ea24b32db31ae1ead7b17e8db0b5457be65ac4980441807",
+      "title": "Ball and Box"
+    },
+    {
+      "date": "2024-10-27",
+      "difficulty": "hard",
+      "id": "arc186_d",
+      "num_tests": 37,
+      "split": "holdout",
+      "tests_sha256": "7e26265d8568dc1fc938b2a5a8bbd52d90125e54787f8a9649252f69ad37d72a",
+      "title": "Polish Mania"
+    },
+    {
+      "date": "2024-10-27",
+      "difficulty": "hard",
+      "id": "arc186_e",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "cb5f3bbe569c7d92f8207c656ad00887f1ad1f9b61c2840ef35bb30fa700971f",
+      "title": "Missing Subsequence"
+    },
+    {
+      "date": "2024-11-17",
+      "difficulty": "hard",
+      "id": "arc187_b",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "6f641395aef3db966b5a786bd3ab5d0093a1566859068dd1eda68d741006b20f",
+      "title": "Sum of CC"
+    },
+    {
+      "date": "2024-11-23",
+      "difficulty": "hard",
+      "id": "arc188_a",
+      "num_tests": 41,
+      "split": "holdout",
+      "tests_sha256": "544a964d31c1c2448626905c8adfe24f01fbb8a9015f052f07ddfbd361b68771",
+      "title": "ABC Symmetry"
+    },
+    {
+      "date": "2024-11-23",
+      "difficulty": "hard",
+      "id": "arc188_b",
+      "num_tests": 2,
+      "split": "holdout",
+      "tests_sha256": "1bf5d40085385286cfe66dec070a4d65bdc3d5fc0c1b57688e8f539f5f5012c4",
+      "title": "Symmetric Painting"
+    },
+    {
+      "date": "2024-11-23",
+      "difficulty": "hard",
+      "id": "arc188_c",
+      "num_tests": 41,
+      "split": "holdout",
+      "tests_sha256": "2062afa0e6ed467520b347cbeea4a2dc6b7e1653e2457c3d3e24bdf27110f865",
+      "title": "Honest or Liar or Confused"
+    },
+    {
+      "date": "2024-11-23",
+      "difficulty": "hard",
+      "id": "arc188_d",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "f9c938a38fbaf3bd7ab07a82139aea88fd0bcf4ef52fb0e4b6760040071ab2c3",
+      "title": "Mirror and Order"
+    },
+    {
       "date": "2024-12-08",
       "difficulty": "medium",
       "id": "arc189_a",
@@ -1269,6 +2187,33 @@
       "split": "final",
       "tests_sha256": "b21c53c4051ddb8f6721e9d1669c3f4842a228bc830435d4e7a1b2f5de2cd6ce",
       "title": "Reversi 2"
+    },
+    {
+      "date": "2024-12-08",
+      "difficulty": "hard",
+      "id": "arc189_b",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "a5eeeeab7259a8abe65f97a28408dac89118baa7503346a8ed33f2e1d65bfda8",
+      "title": "Minimize Sum"
+    },
+    {
+      "date": "2024-12-08",
+      "difficulty": "hard",
+      "id": "arc189_c",
+      "num_tests": 40,
+      "split": "holdout",
+      "tests_sha256": "ed990324348c585e0bb5ef5afdf8daeede164647f23c8c2a4eab682e6c3a343d",
+      "title": "Balls and Boxes"
+    },
+    {
+      "date": "2024-12-08",
+      "difficulty": "hard",
+      "id": "arc189_d",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "5db860e915328b030e6af3c8d4f998c9c423457781f2dfde0e21fe3eb40f3bab",
+      "title": "Takahashi is Slime"
     },
     {
       "date": "2025-01-12",
@@ -1334,6 +2279,42 @@
       "title": "Fraction Line"
     },
     {
+      "date": "2025-02-09",
+      "difficulty": "hard",
+      "id": "arc192_e",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "8d080d67d76972a19e2b51f8a511beb36b006bc8b5880d3ffeadaa1fb031b107",
+      "title": "Snuke's Kyoto Trip"
+    },
+    {
+      "date": "2025-02-23",
+      "difficulty": "hard",
+      "id": "arc193_a",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "815723381565a8b80d5a2a37fbc0c0ba2364aeb1296d4ca55d374883c2c0a875",
+      "title": "Complement Interval Graph"
+    },
+    {
+      "date": "2025-02-23",
+      "difficulty": "hard",
+      "id": "arc193_b",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "84cb8a00b5a9cceb922f9e83ba33b79fe839a09318d5196552041d4b09ee8334",
+      "title": "Broken Wheel"
+    },
+    {
+      "date": "2025-02-23",
+      "difficulty": "hard",
+      "id": "arc193_d",
+      "num_tests": 2,
+      "split": "holdout",
+      "tests_sha256": "1e0985548ebe715f54b9cc348d9585a24211901dfa39e6dac29b9bde2f55180a",
+      "title": "Magnets"
+    },
+    {
       "date": "2025-03-09",
       "difficulty": "medium",
       "id": "arc194_a",
@@ -1350,6 +2331,24 @@
       "split": "final",
       "tests_sha256": "459731b470ee1758973f4a2e6011b387797d6a4b8cc5a14196f52b6be4ab36e0",
       "title": "Minimum Cost Sort"
+    },
+    {
+      "date": "2025-03-09",
+      "difficulty": "hard",
+      "id": "arc194_c",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "70684dc73ab09b2f9b48e36aea2a158c82721cdcf15085e409a712ec5d97439d",
+      "title": "Cost to Flip"
+    },
+    {
+      "date": "2025-03-09",
+      "difficulty": "hard",
+      "id": "arc194_d",
+      "num_tests": 34,
+      "split": "holdout",
+      "tests_sha256": "be83db2bcf49f0064aebf888b2c5f05c78e8bb22ec576ca15cf02e337f5897ca",
+      "title": "Reverse Brackets"
     },
     {
       "date": "2025-03-09",
@@ -1372,6 +2371,15 @@
     {
       "date": "2025-03-23",
       "difficulty": "hard",
+      "id": "arc195_b",
+      "num_tests": 41,
+      "split": "holdout",
+      "tests_sha256": "bda498ab6d9455a7b6e3f162e47d7c50f9d0f16c60f30dc49b9fa171efbb1d33",
+      "title": "Uniform Sum"
+    },
+    {
+      "date": "2025-03-23",
+      "difficulty": "hard",
       "id": "arc195_c",
       "num_tests": 5,
       "split": "final",
@@ -1381,11 +2389,47 @@
     {
       "date": "2025-03-23",
       "difficulty": "hard",
+      "id": "arc195_d",
+      "num_tests": 2,
+      "split": "holdout",
+      "tests_sha256": "9dcfe4d8f4b6765c3ca58efea629058aac51aaeb16e4ee4cf6a0c6302687fe50",
+      "title": "Swap and Erase"
+    },
+    {
+      "date": "2025-03-23",
+      "difficulty": "hard",
       "id": "arc195_e",
       "num_tests": 43,
       "split": "final",
       "tests_sha256": "253268c37ccacdb057ff0eb79fb25b3fa6be7fa8126180e78648c1b827ceb52a",
       "title": "Random Tree Distance"
+    },
+    {
+      "date": "2025-04-06",
+      "difficulty": "hard",
+      "id": "arc196_a",
+      "num_tests": 43,
+      "split": "holdout",
+      "tests_sha256": "07799a6c20f5a3065bd3afb412d567fd56146d0aa686a695123e0a84729e91ec",
+      "title": "Adjacent Delete"
+    },
+    {
+      "date": "2025-04-06",
+      "difficulty": "hard",
+      "id": "arc196_b",
+      "num_tests": 2,
+      "split": "holdout",
+      "tests_sha256": "fd55a0fbbb0975b071bd0ddd7825254b3f3a82b67bcaefb8d170966dade9b217",
+      "title": "Torus Loop"
+    },
+    {
+      "date": "2025-04-06",
+      "difficulty": "hard",
+      "id": "arc196_c",
+      "num_tests": 42,
+      "split": "holdout",
+      "tests_sha256": "2f2d7e2cb74e019c11494efe0bccbd8f5b797199584e4c251cd0a59a8ce3b6ea",
+      "title": "Strongly Connected"
     },
     {
       "date": "2025-04-06",

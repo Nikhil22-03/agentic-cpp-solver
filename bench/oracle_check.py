@@ -1,8 +1,9 @@
 import argparse
 from collections import Counter
+from itertools import combinations
 from pathlib import Path
 
-from bench.common import ARMS, digest, json_text, problems, read_json, write_json
+from bench.common import ARMS, SPLITS, digest, json_text, problems, read_json, write_json
 from bench.compare import compare_output
 from bench.grade import compiled_program, official_tests, require_records
 from bench.stats import problem_ratio_interval
@@ -29,6 +30,7 @@ def reference(out, problem_id, records):
 def generated_check(state, code, contract):
     counts = Counter()
     tests = (state.get("public_tests") or []) + (state.get("hidden_tests") or [])
+    tests = [test for test in tests if test.get("source") != "sample"]  # samples are not oracle answers
     if not code or not tests:
         return counts
     with compiled_program(code) as (session, log):
@@ -49,16 +51,18 @@ def official_check(state, tests, contract):
     counts = Counter()
     sources = state.get("oracle_sources") or []
     chosen = [row for row in tests if not row["sample"] and len(row["input"]) <= 300][:10]
-    if len(sources) != 2 or any("def oracle" not in source for source in sources) or not chosen:
+    if len(sources) < 2 or any("def oracle" not in source for source in sources) or not chosen:
         return counts
-    first, second = run_oracles(sources, [row["input"] for row in chosen])
-    for row, a, b in zip(chosen, first, second, strict=True):
-        if not a["ok"] or not b["ok"]:
+    results = run_oracles(sources, [row["input"] for row in chosen])
+    for index, row in enumerate(chosen):
+        answers = [result[index]["output"] for result in results if result[index]["ok"]]
+        agreed = next((a for a, b in combinations(answers, 2) if compare_contract(b, a, *contract)), None)
+        if len(answers) < 2:
             counts["oracle_error"] += 1
-        elif not compare_contract(a["output"], b["output"], *contract):
+        elif agreed is None:
             counts["disagreement"] += 1
         else:
-            counts["correct" if compare_output(a["output"], row["output"]) else "incorrect"] += 1
+            counts["correct" if compare_output(agreed, row["output"]) else "incorrect"] += 1
     return counts
 
 
@@ -80,9 +84,9 @@ def totals(rows, key):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Audit C's agreed oracle outputs")
+    parser = argparse.ArgumentParser(description="Audit agreed oracle outputs")
     parser.add_argument("--in", dest="out", type=Path, required=True)
-    parser.add_argument("--split", choices=("pilot", "final"))
+    parser.add_argument("--split", choices=SPLITS)
     args = parser.parse_args()
     rows = problems(args.split or args.out.name)
     records = require_records(args.out, rows, False)
@@ -90,7 +94,7 @@ def main():
     results = []
     for problem in rows:
         problem_id = problem["id"]
-        state = records["C", problem_id].get("final_state") or {}
+        state = records["D", problem_id].get("final_state") or {}
         arm, code = references[problem_id]
         contract = clean_contract(state.get("io_contract"))
         mode = (contract["output_mode"], contract["numeric_tolerance"])

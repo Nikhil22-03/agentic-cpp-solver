@@ -9,7 +9,7 @@ from queue import Empty, Queue
 from tempfile import TemporaryDirectory, TemporaryFile
 from threading import Lock, Thread
 
-from bench.common import ARMS, ROOT, digest, finished_record, json_text, problems, read_json, write_json
+from bench.common import ARMS, DATA, ROOT, SPLITS, digest, finished_record, json_text, problems, read_json, write_json
 from bench.compare import compare_output
 from docker_sandbox import SandboxError, _cleanup, image_name, run_args
 
@@ -37,7 +37,7 @@ def require_records(out, rows, partial):
 
 
 def official_tests(problem):
-    tests = read_json(ROOT / "data" / "hidden" / f"{problem['id']}.json")
+    tests = read_json(DATA / "hidden" / f"{problem['id']}.json")
     if len(tests) != problem["num_tests"] or digest(json_text(tests)) != problem["tests_sha256"]:
         raise ValueError(f"Official tests do not match the manifest for {problem['id']}")
     return tests
@@ -202,7 +202,7 @@ def grade_problem(out, problem, records, cache):
 def main():
     parser = argparse.ArgumentParser(description="Grade attempts against the official benchmark tests")
     parser.add_argument("--in", dest="out", type=Path, required=True)
-    parser.add_argument("--split", choices=("pilot", "final"))
+    parser.add_argument("--split", choices=SPLITS)
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--partial", action="store_true")
     args = parser.parse_args()

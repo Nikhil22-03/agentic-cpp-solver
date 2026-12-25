@@ -1,141 +1,69 @@
-# How this project works
+# How version 2 works
 
-This file walks through the repository as it runs. The short setup guide is `README.md`.
+The LangGraph pipeline takes a programming problem, asks a Groq model for a C++17 solution, compiles it in Docker, and scores it against public and held-out tests. The coder gets up to three attempts.
 
-## What the program is
+## One run
 
-A person pastes a programming problem. A LangGraph pipeline asks a Groq model to write a C++17 program, compiles that program in Docker, and scores it. The score is split on purpose.
+1. **Spec.** The pipeline extracts samples from the statement and asks the model for an I/O contract. The contract sets the output comparator, tolerance, input notes, and constraints. An empty or unusable spec reply leaves the default token comparison.
+2. **Test generator.** The model drafts short stdin strings for public and held-out tests. Each drafted suite is capped at four inputs. Duplicates are removed, including drafted cases that match a sample after stdin normalization. An escaped newline in a one-line draft becomes a real newline. Existing multiline input is preserved.
+3. **Oracles.** The graph asks A, then B, for Python functions named `oracle`. An unusable reply is requested once more. Docker checks each function on the statement samples. A wrong sample answer or an exception disqualifies the source. A sample timeout is allowed if another sample passed. The graph asks a third oracle if fewer than two usable sources remain or there is no agreement on a drafted public input. Any two usable oracles can agree on a case under the contract. The graph uses samples alone when no drafted public case is agreed and skips oracle calls when there are no eligible drafted public inputs. The report gives the status of each requested oracle.
+4. **Coder and executor.** The coder writes a C++17 program and the sandbox compiles it once at `-O2`. Statement samples are run first and every public failure identifies the source of its expected output. If the public suite passes, the executor rebuilds with AddressSanitizer and UndefinedBehaviorSanitizer and checks the same public inputs. A failed sanitizer rebuild is recorded as `unavailable`, or `inconclusive` if it timed out or was killed. A sanitizer run that times out, is killed, or exceeds the output limit is inconclusive. Sanitizer reports and other crashes can trigger repair. The normal binary is scored on the held-out suite once the public tests pass and the sanitizer has reported no failure.
+5. **Critic and repair.** A repairable public or sanitizer failure goes to the critic if attempts remain. The critic receives the problem, current code, and public failure report. The next coder call also receives the critic feedback. If feedback is unavailable, the coder uses the public failure report. Held-out inputs and outputs stay in the sandbox results and trace, outside coder, critic, and oracle prompts. A held-out mismatch ends the run.
+6. **Finish.** A compiled program ranks ahead of one that did not compile. Within that group, the pipeline selects by number of samples passed, then number of agreed public cases passed, then earliest attempt. The returned code, metrics, and grade logs describe the selected attempt. The trace also records all graded attempts and why the graph stopped. A provider error keeps status `api_error`, identifies the failed stage, and includes the selected attempt when available.
 
-Public tests are the only cases the coder and the critic see. If those fail, the critic reads the failure log and the coder tries again, up to three times. Held-out tests are scored once, after the public suite passes. Their expected outputs are not sent back into the repair loop. A drafted input is kept only when two oracles agree on the output. Agreement filters out a conflicting answer key. It does not prove the shared answer is right, because both oracles are the same model with different prompts.
+Public test dicts carry `input`, `expected`, and `source` (`sample` or `oracles`). Sample outputs come from the first paragraph or fenced block under a sample output heading. Numbered headings are paired by number. General input and output format sections are outside sample extraction.
+
+Calls use `GROQ_MODEL` (default `openai/gpt-oss-20b`) and `MODEL_MAX_TOKENS` (default 4096). Empty replies and replies cut off before a usable fenced block get one retry. Provider exceptions end the run at the stage where they occur, including a missing API key. Provider error text never enters repair prompts.
 
 ## What a finished run means
 
 | Status | Meaning |
 | --- | --- |
-| `success` | Every public test passed, and every agreed held-out test passed. |
-| `hidden_mismatch` | The public suite passed. At least one held-out test failed. Repair stops. |
-| `no_tests` | The two oracles agreed on no public input, so the coder never ran. |
-| `test_failed`, `compilation_error`, `runtime_error`, `timeout`, `sanitizer_error` | The public suite was still failing at the attempt cap. |
-| `sandbox_error` | Docker or the local image could not run. |
-| `api_error` | A model call failed, or the model did not return a program. |
+| `success` | Every public test and at least one held-out test passed, with no held-out failures or sanitizer failure. |
+| `public_only` | Every public test passed and there were no agreed held-out tests. |
+| `hidden_mismatch` | The public suite passed and a held-out test failed. |
+| `no_tests` | There were no statement samples or agreed public tests. |
+| `no_program` | The coder produced no usable program before any attempt was graded. |
+| `test_failed`, `compilation_error`, `runtime_error`, `timeout`, `output_limit`, `sanitizer_error` | The selected attempt recorded a build, public test, or sanitizer failure. |
+| `sandbox_error` | The sandbox could not run or return the required results. |
+| `api_error` | A model provider call failed. |
 
 `python cli.py` exits 0 only for `success`.
 
-The sample problem `examples/max_integer.txt` (print the maximum of n integers) was run after the input generator was told to keep cases short. That run agreed on 3 public and 3 held-out cases, passed all of them, passed the sanitizer rebuild, and used one coder attempt. The trace is local under `runs/` and is not committed. One easy problem is a smoke test of the pipeline, not a ranking of the model.
+## How outputs are compared
+
+- `tokens` compares whitespace-separated tokens.
+- `exact` compares lines, preserving leading spaces and ignoring trailing whitespace and final blank lines.
+- `numeric` accepts identical tokens. Different tokens must both be finite floats and their absolute difference must be at most the tolerance times the larger of 1 and the expected magnitude.
+- `unordered_lines` applies the same line normalization as `exact` and compares the sorted lines.
+
+Agreement and grading both use the contract comparator. Oracles use different prompts with the same model and can agree on an incorrect answer.
+
+## Docker and traces
+
+The sandbox image is `agentic-cpp-sandbox` (override with `SANDBOX_IMAGE`). Containers use `--pull=never`, no network, a memory cap with swap disabled, a PID cap, one CPU, dropped capabilities, and `no-new-privileges`. The process runs as root in the container with its temporary working directory mounted at `/work`.
+
+The C++ runner writes child stdout and stderr to temporary files and reads at most one character past the 1,000,000-character stdout limit. Oversized output fails the case. Oracle return values have the same cap. Program stderr is capped at 4000 characters. Exit codes -9 and 137 are reported as probable memory-limit kills unless the harness killed the process for its own timeout.
+
+`report.save_trace` writes a uniquely named JSON file in `runs/`. It includes the model name, I/O contract, samples, oracle sources and screening report, both test suites, dropped cases, attempt history, best attempt, stop reason, code, and grade logs.
 
 ## Repository map
 
-| Path | What it is |
+| Path | Role |
 | --- | --- |
-| `app.py` | Streamlit page. Loads the sample, runs the graph, and shows public tests, held-out tests, dropped cases, code, and the four summary numbers. |
-| `cli.py` | Same graph for one problem. Prints the headline and writes a trace. |
-| `graph.py` | The LangGraph state machine and the three routing decisions. |
-| `state.py` | `AgenticState` and `initial_state`. One dict carries the problem, the contract, both suites, the code, the logs, and the counters. |
-| `agent_nodes.py` | The six model and sandbox steps: spec, input draft, oracles, coder, executor, critic. |
-| `parsing.py` | Pulls JSON objects and fenced C++ or Python out of a model reply, including replies wrapped in `<think>` tags. Placeholders use `<<PROBLEM>>` so braces in the problem text are left alone. |
-| `grading.py` | Stdin normalization, the four output comparators, oracle agreement, the public failure report, the repair decision, and the headline sentence. |
-| `report.py` | Writes `runs/<utc-timestamp>.json` with the contract, both suites, dropped cases, code, critic text, and oracle source. |
-| `docker_sandbox.py` | Builds the `docker run` command, compiles once, runs every case in one container, runs both oracles in a container, and kills a container whose client call times out. |
-| `executor.py` | One-input wrapper around that sandbox so `graph.ipynb` can still import `run_cpp_code`. The app does not import it. |
-| `Dockerfile` | `gcc:13-bookworm` with Python 3 available. Build it as `agentic-cpp-sandbox`. |
-| `.dockerignore` | Keeps the virtualenv, git metadata, run traces, and the notebook out of the image build. |
-| `examples/max_integer.txt` | A problem whose input, output, and bounds are written down. |
-| `tests/` | Unit tests for comparison, agreement, routing, parsing, and the docker argument list. `tests/test_image.py` runs only when the local image exists. |
-| `requirements.txt` | Python packages for the graph, the Groq client, Streamlit, dotenv, and Rich. |
-| `.env.example` | Names `GROQ_API_KEY`, `GROQ_MODEL`, and `SANDBOX_IMAGE`. The real key belongs in `.env`, which is gitignored. |
-| `graph.ipynb` | The original single-file draft. It still executes an oracle on the host. It is not the pipeline behind the app. |
-| `runs/` | Local traces. JSON files are gitignored. |
+| `app.py`, `cli.py` | Run the graph, show its result, and save a trace. |
+| `graph.py`, `state.py` | Route the run and retain the selected attempt and its metrics. |
+| `agent_nodes.py` | Model calls, oracle screening, execution, and repair. |
+| `parsing.py`, `grading.py` | Statement and reply parsing, stdin normalization, output comparison, oracle agreement, and failure reports. |
+| `report.py` | JSON run traces. |
+| `docker_sandbox.py`, `Dockerfile` | Container runners and the local GCC/Python image. |
+| `executor.py`, `graph.ipynb` | One-case sandbox wrapper and the original notebook draft. |
+| `examples/max_integer.txt` | Sample problem for the CLI and Streamlit. |
+| `tests/` | Offline unit tests and optional local-image integration tests. |
 
-## One run, step by step
+## Run locally
 
-`cli.py` or `app.py` builds `initial_state(problem)` and streams `graph.app`. Each node returns a partial dict. LangGraph merges it into the state. The default stream mode is `updates`, so the UI sees one node at a time.
-
-```mermaid
-flowchart TD
-  spec[Spec] --> gen[Input draft]
-  gen --> oracles[Two oracles]
-  oracles -->|no agreed public case| stop[Stop]
-  oracles -->|agreed public cases| coder[Coder]
-  coder -->|no program| stop
-  coder --> exec[Sandbox]
-  exec -->|public or sanitizer failure, under 3 attempts| critic[Critic]
-  critic --> coder
-  exec -->|public pass, then held-out score| stop
-```
-
-### 1. Spec
-
-`spec_node` asks the model for one JSON object: `output_mode`, `numeric_tolerance`, `input_notes`, and `constraints`. `output_mode` must be `exact`, `tokens`, `numeric`, or `unordered_lines`. Anything else becomes `tokens`. A failed model call also falls back to `tokens`, and the run continues. The contract is the comparison rule for the oracles and for the C++ program.
-
-### 2. Input draft
-
-`test_generator_node` asks for two arrays of stdin strings, `public_inputs` and `hidden_inputs`, and forbids expected outputs. Each side is capped at four strings. A hidden string that duplicates a public string is dropped, so it cannot pretend to be held out. A one-line string that contains a literal `\n` is turned into real newlines. A string that already has real newlines is not rewritten, because a backslash followed by `n` can be legal input.
-
-The larger case is limited to about 20 values. An earlier sample run asked for a case at the constraint `n = 1000`, the reply was cut off mid-JSON, and the run stopped with `no_tests`. Model replies also request up to 4096 tokens so a normal program is less likely to be truncated.
-
-### 3. Oracles
-
-`oracle_node` asks for two Python functions named `oracle(test_input) -> str`. The first prompt asks for direct simulation. The second asks for different control flow. Both run in Docker through `run_oracles`, not with `exec` on the host. Each case has a three-second alarm inside the container.
-
-`partition_oracle_results` keeps a case only when both calls succeed and `compare_output` says the two strings match under the contract. The stored expected value is the first oracle's stripped text. Crashes and disagreements are stored on `unverifiable` with the input and, for a disagreement, both outputs. If no public case survives, the status is `no_tests` and the coder is skipped. Held-out cases that survive are stored, but they are not shown to the coder or the critic.
-
-### 4. Coder
-
-`coder_node` asks for a C++17 program with `main`, stdin in and stdout out, compiled later with `g++ -O2 -std=c++17`. The prompt includes the contract and the problem. It does not include the tests. On a later attempt the prompt also includes the previous source, the critic note, and the public failure log. The attempt counter increments here. An empty or non-program reply sets `api_error` and the graph stops.
-
-### 5. Sandbox
-
-`executor_node` opens one `Sandbox` for the attempt.
-
-1. Compile `solution` at `-O2` with warnings. A compiler timeout kills that container.
-2. Run every public case in one container. A small Python harness starts `./solution` per input with its own timeout, so container startup is paid once.
-3. If any public case fails, return one report that lists every failure, not only the first. Status is `timeout` when every failure timed out, `runtime_error` when every failure crashed, and `test_failed` when the failures are mixed or are wrong answers. A crash is a failure even if stdout happens to match.
-4. If the public suite passes, compile `solution_san` with AddressSanitizer and UndefinedBehaviorSanitizer. If that binary crashes or prints a sanitizer error, status is `sanitizer_error` and the critic sees the public inputs plus the sanitizer stderr. If the sanitizer binary cannot be linked, the run records `sanitizer: unavailable` and continues.
-5. Run the held-out inputs on the normal binary. `final_status` returns `hidden_mismatch` when any held-out case fails. That status is not in the repair set, so the critic does not see those cases.
-
-The docker command is built in `run_args`: image `agentic-cpp-sandbox` (override with `SANDBOX_IMAGE`), `--pull=never`, `--network=none`, a memory cap with swap disabled, a pid cap, one CPU, `--cap-drop=ALL`, and `no-new-privileges`. The work directory is bind-mounted at `/work`. On Windows the bind path uses forward slashes. The process still runs as root inside the container and can write that mount.
-
-### 6. Critic and the routes
-
-`critic_node` calls `build_critic_prompt(problem, code, logs)`. The only log passed in is `execution_logs`, which the executor fills from public failures or the sanitizer. The function has no parameter for held-out tests.
-
-`graph.py` routes:
-
-- After oracles: go to the coder when there is at least one public test and the status is not `no_tests`, `api_error`, or `sandbox_error`. Otherwise stop.
-- After the coder: stop when the status is `api_error` or the text has no `int main`. Otherwise compile.
-- After the executor: go to the critic only when `should_repair` is true. That is a public or sanitizer failure and `iteration_count` is still below 3. `success` and `hidden_mismatch` both end the graph.
-
-## How an answer is compared
-
-`compare_output` normalizes newlines, then:
-
-- `tokens` splits on whitespace, so spacing does not matter.
-- `exact` compares lines after stripping trailing whitespace on each line.
-- `numeric` compares tokens as floats within `numeric_tolerance` (default `0.0001`).
-- `unordered_lines` sorts the lines and compares.
-
-The same function decides whether the two oracles agree and whether the C++ stdout matches the stored expected text.
-
-## What is saved
-
-`report.save_trace` writes one JSON file per run. It includes the headline, the problem, the contract, both suites, the unverifiable cases, the code, the critic text, truncated oracle source, the pass counts, the sanitizer flag, and whether held-out tests were scored. The API key is not written. `runs/*.json` is gitignored.
-
-## Metrics these traces already support
-
-Across a set of problems, each trace can contribute:
-
-- Gradeable rate: the run produced at least one agreed public test.
-- Oracle agreement: agreed cases divided by drafted cases, with drops split into crashes and disagreements.
-- Held-out pass rate: the primary score. A run counts when every agreed held-out case passes.
-- Public-held gap: the public suite passed and the held-out suite did not. That is the repair loop fitting cases it was allowed to see.
-- Sanitizer pass rate, among runs whose public tests passed.
-- Attempts until the public suite passed.
-
-Critic lift, the held-out pass rate with the repair loop minus the rate with the coder stopped after one shot, needs a second configuration. Token cost is not in the trace yet.
-
-## How to run it
-
-Docker Desktop has to be running, and `.env` needs `GROQ_API_KEY`.
+Start Docker Desktop and set `GROQ_API_KEY` in `.env` for live model calls.
 
 ```powershell
 python -m venv venv
@@ -144,9 +72,5 @@ pip install -r requirements.txt
 docker build -t agentic-cpp-sandbox .
 streamlit run app.py
 python cli.py --file examples/max_integer.txt
-python -m unittest discover -s tests -v
+python -X utf8 -m unittest discover -s tests
 ```
-
-## Limits that the score does not remove
-
-Both oracles, the input draft, and the coder call the same model (`GROQ_MODEL`, default `openai/gpt-oss-20b`). A mistake they share can agree, and that case is graded. Each side keeps at most four cases. There is no fixed external benchmark in the repo. Three coder attempts is the cap. The container has no network and dropped capabilities, and it can still write its temp mount as root.

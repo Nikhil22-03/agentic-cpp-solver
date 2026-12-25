@@ -9,7 +9,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from bench.common import DIFFICULTIES, ROOT, SEED, digest, json_text, write_json
+from bench.common import DATA, DIFFICULTIES, ROOT, SEED, read_json, digest, json_text, write_json
 
 REVISION = "0fe84c3912ea0c4d4a78037083943e8f0c4dd505"
 MULTIPLE = r"any of them|any one of them|multiple (solutions|answers|valid)|if there are multiple|any (valid|such)|print any|you may (print|output) any"
@@ -73,6 +73,8 @@ def choose(pool):
     for (difficulty, group), count in zip(groups.items(), (2, 2, 1)):
         remaining = [problem_id for problem_id in group if problem_id not in finals[difficulty]]
         selected.update(dict.fromkeys(rng.sample(remaining, count), "pilot"))
+    # Everything version 1 never used. Not opened until version 2 was finished.
+    selected.update((problem_id, "holdout") for problem_id in pool if problem_id not in selected)
     return selected
 
 
@@ -91,7 +93,7 @@ def materialize(row):
 
 def main():
     manifest = ROOT / "problems.json"
-    data = ROOT / "data"
+    data = DATA
     with ExitStack() as stack:
         paths = [data / "raw" / f"test{i}.jsonl" for i in (4, 5, 6)]
         files = [stack.enter_context(path.open(encoding="utf-8", newline="\n")) for path in paths]
@@ -115,15 +117,17 @@ def main():
                 write_json(staging / "hidden" / f"{problem_id}.json", tests)
 
             value = {"dataset_revision": REVISION, "seed": SEED, "regex": MULTIPLE, "problems": rows}
-            if manifest.exists() and manifest.read_bytes() != json_text(value).encode("utf-8"):
-                raise SystemExit(f"Refusing to overwrite a different {manifest}")
+            old = read_json(manifest)
+            kept = [row for row in rows if row["split"] != "holdout"]
+            if {**value, "problems": kept} != {**old, "problems": [r for r in old["problems"] if r["split"] != "holdout"]}:
+                raise SystemExit(f"Version 1 rows changed. Refusing to overwrite {manifest}")
             for kind in ("visible", "hidden"):
                 target = data / kind
                 target.mkdir(exist_ok=True)
                 for path in (staging / kind).iterdir():
-                    path.replace(target / path.name)
-            if not manifest.exists():
-                write_json(manifest, value, exclusive=True)
+                    if not (target / path.name).exists():
+                        path.replace(target / path.name)
+            write_json(manifest, value)
     print(f"Prepared {len(rows)} problems")
 
 

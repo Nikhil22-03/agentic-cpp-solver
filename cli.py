@@ -1,7 +1,6 @@
 """Run one problem through the sandbox and save a trace under runs/."""
 
 import argparse
-import os
 import sys
 from pathlib import Path
 
@@ -26,10 +25,6 @@ def main(argv: list[str] | None = None) -> int:
         problem = " ".join(args.problem).strip()
     if not problem.strip():
         parser.error("Pass problem text or --file.")
-    if not os.getenv("GROQ_API_KEY"):
-        print("GROQ_API_KEY is missing. Add it to .env and try again.", file=sys.stderr)
-        return 2
-
     final = dict(initial_state(problem))
     try:
         for event in app.stream(final):
@@ -45,6 +40,8 @@ def main(argv: list[str] | None = None) -> int:
     path = save_trace(final)
     print()
     print(headline(final))
+    if final.get("execution_status") in {"api_error", "no_program"} and final.get("execution_logs"):
+        print(final["execution_logs"], file=sys.stderr)
     print(f"Trace: {path}")
     return 0 if final.get("execution_status") == "success" else 1
 

@@ -141,7 +141,7 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(final_status("success", "passed", 1, 2, True), "hidden_mismatch")
         self.assertEqual(final_status("success", "passed", 2, 2, True), "success")
         self.assertEqual(final_status("success", "failed", 2, 2, True), "sanitizer_error")
-        self.assertEqual(final_status("success", "unavailable", 0, 0, True), "success")
+        self.assertEqual(final_status("success", "unavailable", 0, 0, True), "public_only")
         self.assertEqual(final_status("test_failed", "skipped", 0, 0, False), "test_failed")
 
     def test_critic_prompt_has_no_held_out_slot(self):
