@@ -20,4 +20,4 @@ trap 'kill $TUNNEL 2>/dev/null' EXIT
 for _ in $(seq 1 20); do curl -sf -m 3 http://127.0.0.1:18765/health >/dev/null && break; sleep 1; done
 curl -sf -m 3 http://127.0.0.1:18765/health >/dev/null || { echo "Tunnel or server not healthy"; exit 1; }
 export BENCH_API_KEY="$(q "cat $DIR/api_key")" BENCH_BASE_URL=http://127.0.0.1:18765/v1
-"${BENCH_PYTHON:-../agentic-cpp-solver/venv/Scripts/python}" -X utf8 -m bench.generate --split "$SPLIT" --workers "$WORKERS"
+"${BENCH_PYTHON:-../agentic-cpp-solver/venv/Scripts/python}" -X utf8 -m bench.generate --split "$SPLIT" --workers "$WORKERS" "${@:3}"
