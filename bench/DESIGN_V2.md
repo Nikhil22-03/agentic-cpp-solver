@@ -29,7 +29,7 @@ tests never reach the critic or the coder.
 Problems: all 116 eligible problems that version 1 never used (split `holdout`). They are mostly hard, so scores are
 not comparable with version 1's 150.
 Arms, same server, same 16,384-token cap, one shared randomised queue:
-A one call, B sample repair loop, C version 1 (code at commit 99768ef), D version 2.
+A one call, B sample repair loop, C version 1 (code at commit a496ffe), D version 2.
 Primary: D - A, exact McNemar, two-sided, alpha 0.05. Secondary, uncorrected: D - B, D - C, C - A, B - A.
 Grading, statistics and failure rules are those in DESIGN.md. If D does not beat A, that is the result.
 Version 2 is developed only on hand-written problems and the 5 pilot problems.

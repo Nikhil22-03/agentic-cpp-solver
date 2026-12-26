@@ -11,7 +11,7 @@ from pathlib import Path
 from bench.common import ARMS, ROOT, SEED, SPLITS, V1, finished_record, problems
 
 
-V1_COMMIT = "99768ef"
+V1_COMMIT = "a496ffe"
 
 
 def check_v1():
