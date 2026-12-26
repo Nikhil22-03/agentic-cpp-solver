@@ -14,7 +14,7 @@ Disclosure: version 1's results were known when version 2 was written, so they i
    a third oracle is asked. A generated case is kept when at least two usable
    oracles agree. With no agreed case, the run continues on the samples alone.
 4. The best attempt is returned, not the last: one that compiles, then most samples passed, then most agreed public tests, then a clean
-   sanitizer run, then the earliest.
+   sanitizer run, then the earliest. (As built, an inconclusive or unavailable sanitizer run ranks the same as a clean one.)
 5. An empty or cut-off reply is retried once and is named as such. A provider error is always `api_error`,
    and its text never becomes critic feedback.
 6. `success` needs at least one held-out test. Without one the status is `public_only`.

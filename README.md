@@ -4,7 +4,7 @@
 
 A local pipeline that writes a C++ program, compiles it in Docker, and scores it with two different test sets.
 
-Public tests start with samples from the statement. Drafted inputs are graded when two oracles that survived sample screening agree. The critic and coder use public failures for up to three attempts. The pipeline returns the attempt with the most samples passed, then the most agreed public cases passed, then the earliest attempt. Held-out cases are scored after the public tests pass and stay out of model prompts. The oracles can still share a wrong answer.
+Public tests start with samples from the statement. Drafted inputs are graded when two oracles that survived sample screening agree. The critic and coder use public failures for up to three attempts. The pipeline returns the best attempt: one that compiles, then the most samples passed, then the most agreed public cases passed, then no sanitizer failure, then the earliest. Held-out cases are scored after the public tests pass and stay out of model prompts. The oracles can still share a wrong answer.
 
 ## What a result means
 
@@ -58,7 +58,7 @@ Only D - A was the planned test. The other p-values are not corrected for multip
 Where the gain came from (looked at after the result, so treat it as a lead and not as proof):
 
 - Version 2's first reply solved 56 problems, the same number as one call. Retrying cut-off replies added 2 and the repair loop added 10.
-- All 10 repaired programs had failed at least one of the statement's own samples. The oracle tests were not needed to notice any of them.
+- Of the 10 repaired programs, 9 had failed at least one of the statement's own samples and 1 did not compile. The oracle tests were not needed to notice any of them.
 - The oracles used 61% of version 2's output tokens. Version 2 is not shown to beat the much cheaper repair loop on samples (D - B, p = 0.12).
 - The oracle tests did help to say how far to trust a program. `success` was right 59 times out of 65 (90.8%, interval 81.3 to 95.7%). `public_only`, which means no held-out test was available, was right 9 times out of 17.
 - When at least two oracles agreed, they were wrong on 3 of 335 generated inputs (0.9%, interval 0.0 to 2.8%) and on 4 of 461 small benchmark inputs (0.9%, interval 0.0 to 2.1%).
@@ -88,10 +88,14 @@ The two tables use different problems, and the second set is mostly hard, so the
 - Only AtCoder problems from LiveCodeBench, dated August 2024 to April 2025, after the model's stated June 2024 cutoff. All of version 2's net gain over one call is on hard problems; easy and medium problems are near the ceiling.
 - The dataset has no time limits. The 5-second CPU limit per test is our choice.
 - Run times are not reported for the version 2 test. The GPU was shared and its speed varied about twofold, and the laptop running the pipeline slept for 5.6 hours.
-- In the version 2 test, 9 runs failed when the internet connection dropped and were rerun from the start, and 20 model calls succeeded only after a retry. None were counted as wrong answers.
+- In the version 2 test, 9 runs failed when the internet connection dropped and were rerun from the start, and 20 model calls succeeded only after a retry. None were counted as wrong answers. The token means leave out those discarded runs, which used at least 125,111 tokens for D (about 1,080 per problem) and 926 for C.
 - The check on generated oracle answers covers only problems that at least one arm solved, and some generated inputs may break the problem's rules.
-- Arm B starts from A's program, so B and A are not independent samples. C and D are.
+- Arm B starts from A's program, so B's first attempt is not a fresh sample. C and D generate their own programs. All arms are compared on the same problems.
 - vLLM needed a one-symbol compatibility patch for the cluster's older glibc (`bench/hpc/patch_glibc.py`).
+
+### Rerunning the benchmark
+
+The app does not need any of this. The scripts in `bench/` also need `pip install openai`, the LiveCodeBench files named in [bench/DESIGN.md](bench/DESIGN.md) (read by `bench/prepare.py`), a model server (`bench/hpc/`), and a second checkout beside this one, named `agentic-cpp-solver`, at commit `a496ffe` for arms A, B and C. Keep results in `bench/raw/`, which git ignores: they contain problem statements and test excerpts. Delete `grades/` before grading again if you change the limits or the sandbox image.
 
 ## Pipeline
 
@@ -158,4 +162,8 @@ The sample problem states the input layout, the output, the constraints, and one
 - Each drafted suite is capped at four inputs. Statement samples are kept in addition to that cap.
 - A sanitizer timeout or kill is recorded as `inconclusive`. A failed rebuild is usually `unavailable`. Sanitizer reports and other crashes can trigger repair.
 - The container has no network, a memory cap, a process cap, and dropped Linux capabilities. It runs as root and can write its temp mount.
+- If any sample answer contains a decimal number, all answers are compared as numbers, even when the exact text matters.
+- Sample parsing drops an empty expected answer, and cuts an unfenced answer at a blank line inside it.
+- Unusual forms of `main`, such as `int main() noexcept(true)`, are not recognised as a program.
+- A provider failure at any step, including the first, ends the run with `api_error`.
 - The coder gets up to three attempts. A program that compiles ranks ahead of one that fails to compile. The trace records every evaluated attempt and the reason the run stopped.

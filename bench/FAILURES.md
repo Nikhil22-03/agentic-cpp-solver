@@ -40,9 +40,9 @@ These are all the problems A solved and D (version 2) did not, out of 116. All f
 | Problem | What happened | Cause |
 | --- | --- | --- |
 | abc375_f | Passed all samples and generated tests, then ran out of time on a large input. | Tests too small |
-| abc389_e | Passed all samples and generated tests, then failed 1 benchmark test. | Tests too weak |
+| abc389_e | Passed all samples and generated tests, then failed 1 benchmark test. The oracles had agreed on a wrong answer for 3 of the 5 generated inputs, and the program gave those same wrong answers. | Shared oracle mistake |
 | arc195_b | Passed the samples and the public generated tests. No held-out test was available. Failed 4 benchmark tests. | Tests too weak |
 | abc386_f | The first program failed some public tests, and both repair replies hit the token cap. | Reply cut off |
 | abc396_f | Both coder replies hit the token cap, so there was no program. | Reply cut off |
 
-Version 1's largest cause, an unusable oracle reply that stops the run, no longer appears. Weak or small tests remain.
+Version 1's largest cause, an unusable oracle reply that stops the run, no longer appears. Weak or small tests and shared oracle mistakes remain.
