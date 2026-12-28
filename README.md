@@ -167,3 +167,7 @@ The sample problem states the input layout, the output, the constraints, and one
 - Unusual forms of `main`, such as `int main() noexcept(true)`, are not recognised as a program.
 - A provider failure at any step, including the first, ends the run with `api_error`.
 - The coder gets up to three attempts. A program that compiles ranks ahead of one that fails to compile. The trace records every evaluated attempt and the reason the run stopped.
+
+## License
+
+The code is released under the [MIT License](LICENSE). AtCoder problem statements and tests are not included in this repository and are not covered by it.
